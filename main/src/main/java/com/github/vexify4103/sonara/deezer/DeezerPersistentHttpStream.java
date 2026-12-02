@@ -1,21 +1,17 @@
 package com.github.vexify4103.sonara.deezer;
 
-import com.sedmelluq.discord.lavaplayer.tools.io.ByteBufferInputStream;
 import com.sedmelluq.discord.lavaplayer.tools.io.HttpInterface;
 import com.sedmelluq.discord.lavaplayer.tools.io.PersistentHttpStream;
 import org.apache.http.HttpResponse;
 
-import javax.crypto.BadPaddingException;
 import javax.crypto.Cipher;
-import javax.crypto.IllegalBlockSizeException;
 import javax.crypto.NoSuchPaddingException;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
-import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
-import java.nio.ByteBuffer;
+import java.security.GeneralSecurityException;
 import java.security.InvalidAlgorithmParameterException;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
@@ -40,16 +36,15 @@ public class DeezerPersistentHttpStream extends PersistentHttpStream {
 		private static final byte[] iv = new byte[]{0, 1, 2, 3, 4, 5, 6, 7};
 
 		private final InputStream in;
-		private final ByteBuffer buff;
-		private final InputStream out;
+		private final byte[] raw = new byte[BLOCK_SIZE], plain = new byte[BLOCK_SIZE];
+		private byte[] chunk = raw;
 		private final Cipher cipher;
 		private long i;
-		private boolean filled;
+		private int pos;
+		private int limit;
 
 		public DecryptingInputStream(InputStream in, byte[] keyMaterial, long position) throws IOException {
-			this.in = new BufferedInputStream(in);
-			this.buff = ByteBuffer.allocate(BLOCK_SIZE);
-			this.out = new ByteBufferInputStream(this.buff);
+			this.in = in;
 
 			try {
 				cipher = Cipher.getInstance("Blowfish/CBC/NoPadding");
@@ -67,28 +62,47 @@ public class DeezerPersistentHttpStream extends PersistentHttpStream {
 			}
 		}
 
-		@Override
-		public int read() throws IOException {
-			if (this.filled && this.out.available() > 0) {
-				return this.out.read();
+		private boolean fill() throws IOException {
+			int n = this.in.readNBytes(this.raw, 0, BLOCK_SIZE);
+			if (n <= 0) {
+				return false;
 			}
-			var chunk = this.in.readNBytes(BLOCK_SIZE);
-			this.buff.clear();
-			this.filled = true;
-			if (this.i % 3 > 0 || chunk.length < BLOCK_SIZE) {
-				this.buff.put(chunk);
-			} else {
-				byte[] decryptedChunk;
+			this.chunk = this.raw;
+			if (this.i % 3 == 0 && n == BLOCK_SIZE) {
 				try {
-					decryptedChunk = this.cipher.doFinal(chunk);
-				} catch (IllegalBlockSizeException | BadPaddingException e) {
+					this.cipher.doFinal(this.raw, 0, BLOCK_SIZE, this.plain, 0);
+					this.chunk = this.plain;
+				} catch (GeneralSecurityException e) {
 					throw new RuntimeException(e);
 				}
-				this.buff.put(decryptedChunk);
 			}
-			i++;
-			this.buff.flip();
-			return this.out.read();
+			this.i++;
+			this.pos = 0;
+			this.limit = n;
+			return true;
+		}
+
+		@Override
+		public int read() throws IOException {
+			if (this.pos == this.limit && !fill()) {
+				return -1;
+			}
+			return this.chunk[this.pos++] & 0xFF;
+		}
+
+		/* InputStream.read(byte[], int, int) turns an IOException after the first byte into EOF, so PersistentHttpStream would never reconnect */
+		@Override
+		public int read(byte[] b, int off, int len) throws IOException {
+			if (len == 0) {
+				return 0;
+			}
+			if (this.pos == this.limit && !fill()) {
+				return -1;
+			}
+			int n = Math.min(len, this.limit - this.pos);
+			System.arraycopy(this.chunk, this.pos, b, off, n);
+			this.pos += n;
+			return n;
 		}
 
 	}
