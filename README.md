@@ -50,17 +50,7 @@ Create an app in the [Spotify developer dashboard](https://developer.spotify.com
 
 [Sonara-API](https://github.com/SonaraHQ/Sonara-API) is a small Node.js server you host yourself. There is no public instance. It loads Spotify through the same API the Spotify web player uses, with a token it gets from a headless Chromium.
 
-```bash
-git clone https://github.com/SonaraHQ/Sonara-API.git
-cd Sonara-API
-pnpm install
-pnpm install:browser
-cp .env.example .env
-pnpm build
-pnpm start:prod
-```
-
-It needs Node.js 22.18 or newer. In `.env`:
+Create a `.env` file:
 
 ```env
 PORT=1500
@@ -70,7 +60,25 @@ PORT=1500
 SPOTIFY_SP_DC=
 ```
 
-Run a single instance, since its token cache lives in memory. Sonara-API has no login of its own, so do not expose its port to the internet: run it on the same machine or private network as Lavalink. See the [Sonara-API README](https://github.com/SonaraHQ/Sonara-API#readme) for all settings and routes.
+Then run the Docker image (`amd64` and `arm64`):
+
+```bash
+docker run -d -p 1500:1500 --env-file .env -v sonara-cache:/app/cache ghcr.io/sonarahq/sonara-api:latest
+```
+
+Or build it from source with Node.js 24 or newer, keeping the `.env` in the cloned folder:
+
+```bash
+git clone https://github.com/SonaraHQ/Sonara-API.git
+cd Sonara-API
+corepack enable
+pnpm install
+pnpm install:browser
+pnpm build
+pnpm start:prod
+```
+
+Leave `API_KEY` unset. SonaraSrc sends no API key to Sonara-API, which would then answer its playlist, recommendation and lyrics requests with a 401. Run Sonara-API on the same machine or private network as Lavalink, or put it behind a reverse proxy that asks for a login (see below). The [Sonara-API README](https://github.com/SonaraHQ/Sonara-API#readme) lists every setting and route.
 
 #### 3. Point SonaraSrc at it
 
