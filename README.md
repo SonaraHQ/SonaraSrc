@@ -1,38 +1,38 @@
-# Sonara
+# SonaraSrc
 
-[![JitPack](https://jitpack.io/v/SonaraHQ/Sonara.svg)](https://jitpack.io/#SonaraHQ/Sonara)
+[![JitPack](https://jitpack.io/v/SonaraHQ/SonaraSrc.svg)](https://jitpack.io/#SonaraHQ/SonaraSrc)
 
-Sonara is a Lavalink/Lavaplayer plugin that resolves metadata from multiple music services and mirrors playback through your own providers (for example YouTube search). Some sources also support direct playback.
+SonaraSrc is a Lavalink/Lavaplayer plugin that resolves metadata from multiple music services and mirrors playback through your own providers (for example YouTube search). Some sources also support direct playback.
 
-Sonara is a fork of [PulseLink](https://github.com/ItzRandom23/PulseLink), which is based on [LavaSrc](https://github.com/topi314/LavaSrc). See [Credits](#credits) for what changed.
+SonaraSrc is a fork of [PulseLink](https://github.com/ItzRandom23/PulseLink), which is based on [LavaSrc](https://github.com/topi314/LavaSrc). See [Credits](#credits) for what changed.
 
 ## Quick Start
 
-1. Add Sonara to your Lavalink `application.yml` with JitPack. Replace `VERSION` with the latest release shown on the badge above (for example `1.1.2`):
+1. Add SonaraSrc to your Lavalink `application.yml` with JitPack. Replace `VERSION` with the latest release shown on the badge above (for example `1.1.2`):
 
 ```yaml
 lavalink:
   plugins:
-    - dependency: "com.github.SonaraHQ:Sonara:VERSION"
+    - dependency: "com.github.SonaraHQ:SonaraSrc:VERSION"
       repository: "https://jitpack.io"
 ```
 
-   Or install it by hand: download `sonara-plugin-VERSION.jar` from the [latest release](https://github.com/SonaraHQ/Sonara/releases/latest) and put it in Lavalink's `plugins/` folder. Use one way, not both, or Lavalink loads Sonara twice.
+   Or install it by hand: download `sonara-plugin-VERSION.jar` from the [latest release](https://github.com/SonaraHQ/SonaraSrc/releases/latest) and put it in Lavalink's `plugins/` folder. Use one way, not both, or Lavalink loads SonaraSrc twice.
 
-2. Configure Sonara under `plugins.sonara`. Use [`application.example.yml`](https://github.com/SonaraHQ/Sonara/blob/main/application.example.yml) as the full configuration reference.
+2. Configure SonaraSrc under `plugins.sonara`. Use [`application.example.yml`](https://github.com/SonaraHQ/SonaraSrc/blob/main/application.example.yml) as the full configuration reference.
 3. For Spotify, set up your own [Sonara-API](#spotify) server.
 4. Start Lavalink and check the log for `Loading Sonara plugin...` and a `Registering ... audio source manager...` line for every source you enabled.
 
 > [!IMPORTANT]
-> Do not load Sonara together with LavaSrc or PulseLink. They register the same sources and Lavalink fails to start. When switching, also delete their old jars from Lavalink's `plugins/` folder, since Lavalink loads every jar in that folder.
+> Do not load SonaraSrc together with LavaSrc or PulseLink. They register the same sources and Lavalink fails to start. When switching, also delete their old jars from Lavalink's `plugins/` folder, since Lavalink loads every jar in that folder.
 
 ## Configuration
 
-See [`application.example.yml`](https://github.com/SonaraHQ/Sonara/blob/main/application.example.yml) for the full example configuration. All settings live under `plugins.sonara`; settings under `plugins.lavasrc` or `plugins.pulselink` are ignored.
+See [`application.example.yml`](https://github.com/SonaraHQ/SonaraSrc/blob/main/application.example.yml) for the full example configuration. All settings live under `plugins.sonara`; settings under `plugins.lavasrc` or `plugins.pulselink` are ignored.
 
 ### Spotify
 
-Spotify's public Web API no longer serves everything a music bot needs. Spotify-made playlists (Daily Mix, Discover Weekly, Top 50, radios), recommendations and lyrics are blocked for newer apps. Sonara therefore uses two backends:
+Spotify's public Web API no longer serves everything a music bot needs. Spotify-made playlists (Daily Mix, Discover Weekly, Top 50, radios), recommendations and lyrics are blocked for newer apps. SonaraSrc therefore uses two backends:
 
 | Feature | Backend | Needs |
 |---------|---------|-------|
@@ -72,7 +72,7 @@ SPOTIFY_SP_DC=
 
 Run a single instance, since its token cache lives in memory. Sonara-API has no login of its own, so do not expose its port to the internet: run it on the same machine or private network as Lavalink. See the [Sonara-API README](https://github.com/SonaraHQ/Sonara-API#readme) for all settings and routes.
 
-#### 3. Point Sonara at it
+#### 3. Point SonaraSrc at it
 
 ```yaml
 plugins:
@@ -82,19 +82,19 @@ plugins:
     spotify:
       clientId: "your client id"
       clientSecret: "your client secret"
-      # Base URL of your Sonara-API. Sonara adds /playlist, /recommendations and /lyrics itself.
+      # Base URL of your Sonara-API. SonaraSrc adds /playlist, /recommendations and /lyrics itself.
       resolvePlaylistUrl: "http://your-sonara-api-host:1500"
       anonymousTokenUrl: "http://your-sonara-api-host:1500/spotifytoken"
       countryCode: "US"
 ```
 
-- With `clientId` / `clientSecret` set, Sonara uses Sonara-API's `/full` playlist and recommendation routes, which include ISRCs, so tracks mirror more reliably. The credentials are sent to Sonara-API as headers, never in the URL.
-- If you put Sonara-API behind a reverse proxy that asks for a login (Basic authentication), you can add the login to both URLs (`https://user:password@host`). Sonara sends it as an Authorization header and removes it from the request URL, so it does not show up in logs.
+- With `clientId` / `clientSecret` set, SonaraSrc uses Sonara-API's `/full` playlist and recommendation routes, which include ISRCs, so tracks mirror more reliably. The credentials are sent to Sonara-API as headers, never in the URL.
+- If you put Sonara-API behind a reverse proxy that asks for a login (Basic authentication), you can add the login to both URLs (`https://user:password@host`). SonaraSrc sends it as an Authorization header and removes it from the request URL, so it does not show up in logs.
 - Without `clientId` / `clientSecret`, the Web API calls use the anonymous token from `anonymousTokenUrl` instead.
 
 ### Lyrics
 
-Lavalink's lyrics endpoint comes from the [LavaLyrics plugin](https://github.com/topi314/LavaLyrics). Install it next to Sonara, then turn on the lyrics sources you want:
+Lavalink's lyrics endpoint comes from the [LavaLyrics plugin](https://github.com/topi314/LavaLyrics). Install it next to SonaraSrc, then turn on the lyrics sources you want:
 
 ```yaml
 plugins:
@@ -125,17 +125,17 @@ plugins:
 | Yandex Music | `yandexmusic` | depends | `yandexmusic.accessToken` |
 | VK Music | `vkmusic` | depends | `vkmusic.userToken` |
 
-Sonara bundles a LavaLyrics build in which one failing source no longer fails the whole lookup: the next source is asked instead, and a song without lyrics returns "no lyrics" instead of an error. Live lyrics also pick up again after a backwards seek. LRCLIB and Genius search by the track's title and artist.
+SonaraSrc bundles a LavaLyrics build in which one failing source no longer fails the whole lookup: the next source is asked instead, and a song without lyrics returns "no lyrics" instead of an error. Live lyrics also pick up again after a backwards seek. LRCLIB and Genius search by the track's title and artist.
 
 ## Providers and Mirroring
 
-Sonara mirrors playback for services that do not stream directly.
+SonaraSrc mirrors playback for services that do not stream directly.
 
-When a track is requested, Sonara builds a provider query using the track ISRC if available, then falls back to a title/artist query. Configure the fallback order with `plugins.sonara.providers`.
+When a track is requested, SonaraSrc builds a provider query using the track ISRC if available, then falls back to a title/artist query. Configure the fallback order with `plugins.sonara.providers`.
 
 Playback modes:
 - Mirror: metadata only, audio comes from your configured providers.
-- Direct: Sonara streams audio directly.
+- Direct: SonaraSrc streams audio directly.
 
 | Source | Access | Notes |
 |--------|--------|-------|
@@ -182,7 +182,7 @@ Supported search prefixes:
 - YouTube Music autocomplete/search: `ytmsearch:query`
 
 SoundCloud fallback notes:
-- If SoundCloud only exposes a 30-second preview, Sonara resolves a mirror during load and uses the mirror track duration for the queued SoundCloud track.
+- If SoundCloud only exposes a 30-second preview, SonaraSrc resolves a mirror during load and uses the mirror track duration for the queued SoundCloud track.
 - `scsearch:` may be included in mirror providers: playable full SoundCloud search results are used, while preview-only results are skipped without recursive SoundCloud searching.
 
 ## Troubleshooting
@@ -198,7 +198,7 @@ SoundCloud fallback notes:
 
 ## Releases
 
-Every Git tag is a release on JitPack: `com.github.SonaraHQ:Sonara:<tag>`. The `versionStr` in `build.gradle` matches the tag, and that is the version Lavalink shows in its log.
+Every Git tag is a release on JitPack: `com.github.SonaraHQ:SonaraSrc:<tag>`. The `versionStr` in `build.gradle` matches the tag, and that is the version Lavalink shows in its log.
 
 ## Contributing
 
@@ -212,11 +212,11 @@ Please report security issues privately through GitHub Security Advisories for t
 
 ## Credits
 
-Sonara is a fork of [PulseLink](https://github.com/ItzRandom23/PulseLink) by ItzRandom23, licensed under the Apache License 2.0.
+SonaraSrc is a fork of [PulseLink](https://github.com/ItzRandom23/PulseLink) by ItzRandom23, licensed under the Apache License 2.0.
 PulseLink is based on [LavaSrc](https://github.com/topi314/LavaSrc) by topi314 and community contributors.
 
-Changes in Sonara compared to PulseLink:
-- Renamed to Sonara (packages `com.github.vexify4103.sonara`, plugin `sonara-plugin`, config `plugins.sonara`, runtime endpoint `PATCH /v4/sonara/config`).
+Changes in SonaraSrc compared to PulseLink:
+- Renamed to SonaraSrc (packages `com.github.vexify4103.sonara`, plugin `sonara-plugin`, config `plugins.sonara`, runtime endpoint `PATCH /v4/sonara/config`).
 - Spotify no longer depends on PulseLink's resolver server: tracks, albums, artists and search use the Spotify Web API (`clientId` / `clientSecret`), and playlists, recommendations and lyrics use your own [Sonara-API](https://github.com/SonaraHQ/Sonara-API) server (`resolvePlaylistUrl`). The `spotify.apiUrl` setting is removed.
 - No built-in third-party server addresses: `anonymousTokenUrl` and Amazon Music's new `apiUrl` have no defaults.
 - Credentials in `resolvePlaylistUrl` and `anonymousTokenUrl` are sent as a Basic Authorization header instead of in the request URL.
