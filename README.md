@@ -26,6 +26,9 @@ lavalink:
 > [!IMPORTANT]
 > Do not load SonaraSrc together with LavaSrc or PulseLink. They register the same sources and Lavalink fails to start. When switching, also delete their old jars from Lavalink's `plugins/` folder, since Lavalink loads every jar in that folder.
 
+> [!TIP]
+> SonaraSrc runs on any Lavalink 4 server. [SonaLink](https://github.com/SonaraHQ/SonaLink) is our Lavalink fork: it fixes playback delays after pauses and skips, and from its next release it runs on [SonaPlayer](https://github.com/SonaraHQ/SonaPlayer), our Lavaplayer fork with more playback fixes. SonaraSrc loads on it the same way.
+
 ## Configuration
 
 See [`application.example.yml`](https://github.com/SonaraHQ/SonaraSrc/blob/main/application.example.yml) for the full example configuration. All settings live under `plugins.sonara`; settings under `plugins.lavasrc` or `plugins.pulselink` are ignored.
