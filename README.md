@@ -28,7 +28,7 @@ lavalink:
 > Do not load SonaraSrc together with LavaSrc or PulseLink. They register the same sources and Lavalink fails to start. When switching, also delete their old jars from Lavalink's `plugins/` folder, since Lavalink loads every jar in that folder.
 
 > [!TIP]
-> Why SonaLink: it fixes playback delays after pauses and skips, and from its next release it runs on [SonaPlayer](https://github.com/SonaraHQ/SonaPlayer), our Lavaplayer fork with more playback fixes. Its API is the same as Lavalink's, so your bot's Lavalink client connects to it unchanged.
+> Why SonaLink: it fixes playback delays after pauses and skips, and since 1.1.0 it runs on [SonaPlayer](https://github.com/SonaraHQ/SonaPlayer), our Lavaplayer fork with more playback fixes. Its API is the same as Lavalink's, so your bot's Lavalink client connects to it unchanged.
 
 ## Configuration
 
