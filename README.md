@@ -2,13 +2,14 @@
 
 [![JitPack](https://jitpack.io/v/SonaraHQ/SonaraSrc.svg)](https://jitpack.io/#SonaraHQ/SonaraSrc)
 
-SonaraSrc is a Lavalink/Lavaplayer plugin that resolves metadata from multiple music services and mirrors playback through your own providers (for example YouTube search). Some sources also support direct playback.
+SonaraSrc is a plugin for [SonaLink](https://github.com/SonaraHQ/SonaLink), our Lavalink fork, and also runs on any other Lavalink 4 server. It resolves metadata from multiple music services and mirrors playback through your own providers (for example YouTube search). Some sources also support direct playback.
 
 SonaraSrc is a fork of [PulseLink](https://github.com/ItzRandom23/PulseLink), which is based on [LavaSrc](https://github.com/topi314/LavaSrc). See [Credits](#credits) for what changed.
 
 ## Quick Start
 
-1. Add SonaraSrc to your Lavalink `application.yml` with JitPack. Replace `VERSION` with the latest release shown on the badge above (for example `1.1.2`):
+1. Set up [SonaLink](https://github.com/SonaraHQ/SonaLink): download `SonaLink.jar` from its [latest release](https://github.com/SonaraHQ/SonaLink/releases/latest), or use the Docker image `ghcr.io/sonarahq/sonalink:1`. SonaLink needs Java 25. Plain Lavalink 4 works too, with the same steps. In this README, "Lavalink" means whichever of the two you run.
+2. Add SonaraSrc to your Lavalink `application.yml` with JitPack. Replace `VERSION` with the latest release shown on the badge above (for example `1.1.2`):
 
 ```yaml
 lavalink:
@@ -19,15 +20,15 @@ lavalink:
 
    Or install it by hand: download `sonara-plugin-VERSION.jar` from the [latest release](https://github.com/SonaraHQ/SonaraSrc/releases/latest) and put it in Lavalink's `plugins/` folder. Use one way, not both, or Lavalink loads SonaraSrc twice.
 
-2. Configure SonaraSrc under `plugins.sonara`. Use [`application.example.yml`](https://github.com/SonaraHQ/SonaraSrc/blob/main/application.example.yml) as the full configuration reference.
-3. For Spotify, set up your own [Sonara-API](#spotify) server.
-4. Start Lavalink and check the log for `Loading Sonara plugin...` and a `Registering ... audio source manager...` line for every source you enabled.
+3. Configure SonaraSrc under `plugins.sonara`. Use [`application.example.yml`](https://github.com/SonaraHQ/SonaraSrc/blob/main/application.example.yml) as the full configuration reference.
+4. For Spotify, set up your own [Sonara-API](#spotify) server.
+5. Start Lavalink and check the log for `Loading Sonara plugin...` and a `Registering ... audio source manager...` line for every source you enabled.
 
 > [!IMPORTANT]
 > Do not load SonaraSrc together with LavaSrc or PulseLink. They register the same sources and Lavalink fails to start. When switching, also delete their old jars from Lavalink's `plugins/` folder, since Lavalink loads every jar in that folder.
 
 > [!TIP]
-> SonaraSrc runs on any Lavalink 4 server. [SonaLink](https://github.com/SonaraHQ/SonaLink) is our Lavalink fork: it fixes playback delays after pauses and skips, and from its next release it runs on [SonaPlayer](https://github.com/SonaraHQ/SonaPlayer), our Lavaplayer fork with more playback fixes. SonaraSrc loads on it the same way.
+> Why SonaLink: it fixes playback delays after pauses and skips, and from its next release it runs on [SonaPlayer](https://github.com/SonaraHQ/SonaPlayer), our Lavaplayer fork with more playback fixes. Its API is the same as Lavalink's, so your bot's Lavalink client connects to it unchanged.
 
 ## Configuration
 
