@@ -106,7 +106,16 @@ plugins:
 
 ### Lyrics
 
-Lavalink's lyrics endpoint comes from the [LavaLyrics plugin](https://github.com/topi314/LavaLyrics). Install it next to SonaraSrc, then turn on the lyrics sources you want:
+Lavalink's lyrics endpoints come from [SonaLyrics](https://github.com/SonaraHQ/SonaLyrics), our fork of the [LavaLyrics plugin](https://github.com/topi314/LavaLyrics). Install it next to SonaraSrc (use SonaLyrics or LavaLyrics, not both):
+
+```yaml
+lavalink:
+  plugins:
+    - dependency: "com.github.SonaraHQ.SonaLyrics:lavalyrics-plugin:1b4b181ade"
+      repository: "https://jitpack.io"
+```
+
+Then turn on the lyrics sources you want. SonaLyrics keeps LavaLyrics' `plugins.lavalyrics` config:
 
 ```yaml
 plugins:
@@ -137,7 +146,7 @@ plugins:
 | Yandex Music | `yandexmusic` | depends | `yandexmusic.accessToken` |
 | VK Music | `vkmusic` | depends | `vkmusic.userToken` |
 
-SonaraSrc bundles a LavaLyrics build in which one failing source no longer fails the whole lookup: the next source is asked instead, and a song without lyrics returns "no lyrics" instead of an error. Live lyrics also pick up again after a backwards seek. LRCLIB and Genius search by the track's title and artist.
+SonaraSrc bundles SonaLyrics' `LyricsManager`, in which one failing source no longer fails the whole lookup: the next source is asked instead, and a song without lyrics returns "no lyrics" instead of an error. LRCLIB and Genius search by the track's title and artist.
 
 ## Providers and Mirroring
 
@@ -235,4 +244,4 @@ Changes in SonaraSrc compared to PulseLink:
 - New lyrics sources: Genius (`lyrics-sources.genius`) and Spotify through Sonara-API (`lyrics-sources.spotify`).
 - Deezer lyrics work again: the request now sends the session cookies its token belongs to, instead of failing with "Invalid CSRF token".
 - LRCLIB synced lyrics without a space after the timestamp no longer fail the whole lyrics request.
-- Bundles a LavaLyrics build where one failing lyrics source no longer fails the whole lookup, and live lyrics keep working after seeking backwards.
+- Bundles [SonaLyrics](https://github.com/SonaraHQ/SonaLyrics), our LavaLyrics fork, where one failing lyrics source no longer fails the whole lookup.
