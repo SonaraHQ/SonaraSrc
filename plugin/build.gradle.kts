@@ -28,10 +28,11 @@ dependencies {
 		}
 	}
 
-	testImplementation(platform("org.junit:junit-bom:5.10.2"))
+	testImplementation(platform("org.junit:junit-bom:5.14.5"))
 	testImplementation("org.junit.jupiter:junit-jupiter")
-	testImplementation("org.mockito:mockito-core:5.12.0")
-	testImplementation("org.springframework:spring-test:6.1.8")
+	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+	testImplementation("org.mockito:mockito-core:5.25.0")
+	testImplementation("org.springframework:spring-test:6.1.21")
 }
 
 tasks {

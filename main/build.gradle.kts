@@ -19,19 +19,20 @@ dependencies {
     api("com.github.Vexify4103.LavaLyrics:lavalyrics:912d956")
     compileOnly("dev.arbjerg:lavaplayer:2.0.4")
     compileOnly("com.github.lavalink-devs.youtube-source:common:1.0.5")
-    implementation("org.jsoup:jsoup:1.15.3")
-    implementation("commons-io:commons-io:2.7")
+    implementation("org.jsoup:jsoup:1.16.1")
+    implementation("commons-io:commons-io:2.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.5.1")
-    implementation("org.jetbrains.kotlin:kotlin-annotations-jvm:1.9.0")
+    implementation("org.jetbrains.kotlin:kotlin-annotations-jvm:1.9.25")
     implementation("com.auth0:java-jwt:4.4.0")
     compileOnly("org.slf4j:slf4j-api:2.0.7")
 
     lyricsDependency("protocol")
     lyricsDependency("client")
 
-    testImplementation(platform("org.junit:junit-bom:5.10.2"))
+    testImplementation(platform("org.junit:junit-bom:5.14.5"))
     testImplementation("org.junit.jupiter:junit-jupiter")
-    testImplementation("org.mockito:mockito-core:5.12.0")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation("org.mockito:mockito-core:5.25.0")
     testImplementation("dev.arbjerg:lavaplayer:2.0.4")
 }
 
