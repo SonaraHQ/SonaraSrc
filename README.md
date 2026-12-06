@@ -111,7 +111,7 @@ Lavalink's lyrics endpoints come from [SonaLyrics](https://github.com/SonaraHQ/S
 ```yaml
 lavalink:
   plugins:
-    - dependency: "com.github.SonaraHQ.SonaLyrics:lavalyrics-plugin:1b4b181ade"
+    - dependency: "com.github.SonaraHQ.SonaLyrics:lavalyrics-plugin:1.0.0"
       repository: "https://jitpack.io"
 ```
 
@@ -146,7 +146,7 @@ plugins:
 | Yandex Music | `yandexmusic` | depends | `yandexmusic.accessToken` |
 | VK Music | `vkmusic` | depends | `vkmusic.userToken` |
 
-SonaraSrc bundles SonaLyrics' `LyricsManager`, in which one failing source no longer fails the whole lookup: the next source is asked instead, and a song without lyrics returns "no lyrics" instead of an error. LRCLIB and Genius search by the track's title and artist.
+SonaraSrc bundles SonaLyrics' `LyricsManager`, in which one failing source no longer fails the whole lookup: the next source is asked instead, and a song without lyrics returns "no lyrics" instead of an error. On SonaLink, SonaLyrics also keeps live lyrics in sync after a backwards seek. LRCLIB and Genius search by the track's title and artist.
 
 ## Providers and Mirroring
 
