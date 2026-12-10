@@ -19,7 +19,7 @@ dependencies {
 	compileOnly("com.github.lavalink-devs.youtube-source:common:1.0.5")
 	compileOnly("com.github.topi314.lavasearch:lavasearch:1.0.0")
 	implementation("com.github.topi314.lavasearch:lavasearch-plugin-api:1.0.0")
-	implementation("com.github.SonaraHQ.SonaLyrics:lavalyrics-plugin-api:1.0.0")
+	implementation("com.github.SonaraHQ.SonaLyrics:lavalyrics-plugin-api:1.0.1")
 
 	// Copy lyrics.kt from main
 	project.project(":main").configurations["implementation"].dependencies.forEach {
