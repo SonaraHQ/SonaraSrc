@@ -237,7 +237,7 @@ SonaraSrc is a fork of [PulseLink](https://github.com/ItzRandom23/PulseLink) by 
 PulseLink is based on [LavaSrc](https://github.com/topi314/LavaSrc) by topi314 and community contributors.
 
 Changes in SonaraSrc compared to PulseLink:
-- Renamed to SonaraSrc (packages `com.github.vexify4103.sonara`, plugin `sonara-plugin`, config `plugins.sonara`, runtime endpoint `PATCH /v4/sonara/config`).
+- Renamed to SonaraSrc (packages `com.github.sonarahq.sonara`, plugin `sonara-plugin`, config `plugins.sonara`, runtime endpoint `PATCH /v4/sonara/config`).
 - Spotify no longer depends on PulseLink's resolver server: tracks, albums, artists and search use the Spotify Web API (`clientId` / `clientSecret`), and playlists, recommendations and lyrics use your own [Sonara-API](https://github.com/SonaraHQ/Sonara-API) server (`resolvePlaylistUrl`). The `spotify.apiUrl` setting is removed.
 - No built-in third-party server addresses: `anonymousTokenUrl` and Amazon Music's new `apiUrl` have no defaults.
 - Credentials in `resolvePlaylistUrl` and `anonymousTokenUrl` are sent as a Basic Authorization header instead of in the request URL.
