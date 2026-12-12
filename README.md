@@ -104,6 +104,25 @@ plugins:
 - If you put Sonara-API behind a reverse proxy that asks for a login (Basic authentication), you can add the login to both URLs (`https://user:password@host`). SonaraSrc sends it as an Authorization header and removes it from the request URL, so it does not show up in logs.
 - Without `clientId` / `clientSecret`, the Web API calls use the anonymous token from `anonymousTokenUrl` instead.
 
+### SonaMeta (optional)
+
+A [SonaMeta](https://github.com/SonaraHQ) server can answer Spotify, Deezer and Apple Music links, playlists, albums, searches (`spsearch:`, `dzsearch:`, `amsearch:`, `dzisrc:`) and autoplay recommendations (`sprec:mix:track:`, `dzrec:`) without the Spotify Web API. Its tracks are encoded like SonaraSrc's, so they come back as Spotify, Deezer or Apple Music tracks and the native sources play them.
+
+```yaml
+plugins:
+  sonara:
+    sonameta:
+      url: "https://your-sonameta-server"
+      key: ""
+      sources: [ "spotify", "deezer", "applemusic" ]
+```
+
+- Without `url`, nothing changes: the native sources load everything, as before.
+- SonaMeta is asked first. When it finds nothing, fails or is unreachable, the native source loads the identifier as usual.
+- `sources` picks what goes through SonaMeta. If your Spotify credentials work (Spotify Premium app), drop `spotify` to keep loading Spotify natively.
+- The native sources in `sources` must stay enabled: they play the tracks SonaMeta returns. A track of a disabled source is skipped.
+- `key` lifts the server's rate limit; without it, the node is limited by its IP.
+
 ### Lyrics
 
 Lavalink's lyrics endpoints come from [SonaLyrics](https://github.com/SonaraHQ/SonaLyrics), our fork of the [LavaLyrics plugin](https://github.com/topi314/LavaLyrics). Install it next to SonaraSrc (use SonaLyrics or LavaLyrics, not both):
@@ -237,7 +256,7 @@ SonaraSrc is a fork of [PulseLink](https://github.com/ItzRandom23/PulseLink) by 
 PulseLink is based on [LavaSrc](https://github.com/topi314/LavaSrc) by topi314 and community contributors.
 
 Changes in SonaraSrc compared to PulseLink:
-- Renamed to SonaraSrc (packages `com.github.vexify4103.sonara`, plugin `sonara-plugin`, config `plugins.sonara`, runtime endpoint `PATCH /v4/sonara/config`).
+- Renamed to SonaraSrc (packages `com.github.sonarahq.sonara`, plugin `sonara-plugin`, config `plugins.sonara`, runtime endpoint `PATCH /v4/sonara/config`).
 - Spotify no longer depends on PulseLink's resolver server: tracks, albums, artists and search use the Spotify Web API (`clientId` / `clientSecret`), and playlists, recommendations and lyrics use your own [Sonara-API](https://github.com/SonaraHQ/Sonara-API) server (`resolvePlaylistUrl`). The `spotify.apiUrl` setting is removed.
 - No built-in third-party server addresses: `anonymousTokenUrl` and Amazon Music's new `apiUrl` have no defaults.
 - Credentials in `resolvePlaylistUrl` and `anonymousTokenUrl` are sent as a Basic Authorization header instead of in the request URL.
