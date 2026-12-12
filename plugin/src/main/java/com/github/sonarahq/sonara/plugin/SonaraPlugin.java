@@ -101,10 +101,14 @@ public class SonaraPlugin implements AudioPlayerManagerConfiguration, SearchMana
 		}
 
 		if (sourcesConfig.isSpotify()) {
+			var resolver = new DefaultMirroringAudioTrackResolver(pluginConfig.getProviders());
+			if (this.sonaMeta != null) {
+				resolver.setIsrcLookup(this.sonaMeta::isrc);
+			}
 			this.spotify = new SpotifySourceManager(
 				spotifyConfig.getCountryCode(),
 				unused -> manager,
-				new DefaultMirroringAudioTrackResolver(pluginConfig.getProviders())
+				resolver
 			);
 			this.spotify.setClientCredentials(spotifyConfig.getClientId(), spotifyConfig.getClientSecret());
 			this.spotify.setAnonymousTokenUrl(spotifyConfig.getAnonymousTokenUrl());

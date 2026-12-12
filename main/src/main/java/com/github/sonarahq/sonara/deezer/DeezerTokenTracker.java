@@ -4,21 +4,23 @@ import com.github.sonarahq.sonara.SonaraTools;
 import org.apache.http.client.config.CookieSpecs;
 import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.HttpPost;
+import org.apache.http.cookie.Cookie;
 import org.apache.http.impl.client.BasicCookieStore;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class DeezerTokenTracker {
 
 	private final DeezerAudioSourceManager sourceManager;
-
-
 	private String arl;
-
 	private Tokens tokens;
-
+	private final Map<String, PlaybackSession> playbackSessions = new ConcurrentHashMap<>();
 
 	public DeezerTokenTracker(DeezerAudioSourceManager sourceManager, String arl) {
 		this.sourceManager = sourceManager;
@@ -83,11 +85,30 @@ public class DeezerTokenTracker {
 		}
 	}
 
-	public Tokens getTokens() throws IOException {
+	public synchronized Tokens getTokens() throws IOException {
 		if (this.tokens == null || Instant.now().isAfter(this.tokens.expireAt)) {
 			this.refreshSession();
 		}
 		return this.tokens;
+	}
+
+	@Nullable
+	public PlaybackSession getPlaybackSession(String arl) {
+		var session = this.playbackSessions.get(arl);
+		return session == null || Instant.now().isAfter(session.expireAt()) ? null : session;
+	}
+
+	public void keepPlaybackSession(String arl, List<Cookie> cookies, String api, String license) {
+		var now = Instant.now();
+		this.playbackSessions.values().removeIf(session -> now.isAfter(session.expireAt()));
+		this.playbackSessions.put(arl, new PlaybackSession(cookies, api, license, now.plus(1, ChronoUnit.HOURS)));
+	}
+
+	public void forgetPlaybackSession(String arl) {
+		this.playbackSessions.remove(arl);
+	}
+
+	public record PlaybackSession(List<Cookie> cookies, String api, String license, Instant expireAt) {
 	}
 
 	public static class Tokens {

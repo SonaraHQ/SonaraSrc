@@ -174,6 +174,10 @@ SonaraSrc mirrors playback for services that do not stream directly.
 
 When a track is requested, SonaraSrc builds a provider query using the track ISRC if available, then falls back to a title/artist query. Configure the fallback order with `plugins.sonara.providers`.
 
+A track without an ISRC (most Spotify playlist tracks) asks SonaMeta for one when it is played, if SonaMeta is configured, so `%ISRC%` providers still apply.
+
+A title/artist query only plays a result that is the same recording: once the artists' names and words such as "feat.", "Official Video" or "Topic" are taken out, both titles must hold the same words, one of the artists must appear in the result, and the lengths must be at most 10 seconds apart. A karaoke, sped up, slowed or remix version, or another song sharing the title, is skipped, and the next result or provider is tried. When no provider finds the same recording, the closest result plays: one holding every word of the title, no version word (slowed, sped up, karaoke, instrumental, remix, cover, live...) and a length at most 10 seconds away, else the first result.
+
 Playback modes:
 - Mirror: metadata only, audio comes from your configured providers.
 - Direct: SonaraSrc streams audio directly.
@@ -185,7 +189,7 @@ Playback modes:
 | Apple Music | Mirror | `mediaAPIToken` is optional. |
 | Tidal | Mirror / Direct | Uses the built-in default token; direct streaming also needs hifi-api. |
 | Qobuz | Mirror | `userOauthToken` is required. |
-| Deezer | Direct | Requires `arl` and `masterDecryptionKey`. |
+| Deezer | Direct | Requires `arl` and `masterDecryptionKey`. One logged in session per `arl` is reused for an hour, like the Deezer web player, and renewed when Deezer refuses it. |
 | Yandex Music | Direct | Requires `accessToken`. |
 | VK Music | Direct | Requires `userToken`. |
 | JioSaavn | Direct | Uses built-in decryption defaults; `decryption` can be overridden in config. |

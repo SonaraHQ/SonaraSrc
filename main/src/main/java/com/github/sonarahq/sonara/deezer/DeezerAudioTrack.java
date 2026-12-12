@@ -137,16 +137,32 @@ public class DeezerAudioTrack extends ExtendedAudioTrack {
 					.build()
 			);
 
-			var cookie = new BasicClientCookie("arl", arl);
-			cookie.setPath("/");
-			cookie.setSecure(true);
-			cookie.setDomain("deezer.com");
-			cookie.setAttribute("domain", ".deezer.com");
-			cookieStore.addCookie(cookie);
+			var tracker = this.sourceManager.getTokenTracker();
+			var session = tracker.getPlaybackSession(arl);
+			SourceWithFormat source = null;
+			if (session != null) {
+				session.cookies().forEach(cookieStore::addCookie);
+				try {
+					source = this.getSource(httpInterface, session.api(), session.license());
+				} catch (IllegalStateException e) {
+					log.debug("Deezer refused the kept session, logging in again: {}", e.getMessage());
+					tracker.forgetPlaybackSession(arl);
+					cookieStore.clear();
+				}
+			}
 
-			// TODO: figure out caching these for the arl provided in the config
-			var tokens = this.getTokens(httpInterface);
-			var source = this.getSource(httpInterface, tokens.api, tokens.license);
+			if (source == null) {
+				var cookie = new BasicClientCookie("arl", arl);
+				cookie.setPath("/");
+				cookie.setSecure(true);
+				cookie.setDomain("deezer.com");
+				cookie.setAttribute("domain", ".deezer.com");
+				cookieStore.addCookie(cookie);
+
+				var tokens = this.getTokens(httpInterface);
+				tracker.keepPlaybackSession(arl, cookieStore.getCookies(), tokens.api, tokens.license);
+				source = this.getSource(httpInterface, tokens.api, tokens.license);
+			}
 			try (var stream = new DeezerPersistentHttpStream(httpInterface, source.url, source.contentLength, this.getTrackDecryptionKey())) {
 				processDelegate(source.format.trackFactory.apply(this.trackInfo, stream), executor);
 			}
@@ -212,7 +228,7 @@ public class DeezerAudioTrack extends ExtendedAudioTrack {
 		private static SourceWithFormat fromResponse(JsonBrowser json, JsonBrowser trackJson) throws URISyntaxException {
 			var media = json.get("data").index(0).get("media").index(0);
 			if (media.isNull()) {
-				throw new IllegalStateException("No media found in response");
+				throw new FriendlyException("No media found in response", FriendlyException.Severity.COMMON, null);
 			}
 
 			var format = media.get("format").text();
