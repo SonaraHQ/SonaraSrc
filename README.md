@@ -9,7 +9,7 @@ SonaraSrc is a fork of [PulseLink](https://github.com/ItzRandom23/PulseLink), wh
 ## Quick Start
 
 1. Set up [SonaLink](https://github.com/SonaraHQ/SonaLink): download `SonaLink.jar` from its [latest release](https://github.com/SonaraHQ/SonaLink/releases/latest), or use the Docker image `ghcr.io/sonarahq/sonalink:1`. SonaLink needs Java 25. Plain Lavalink 4 works too, with the same steps. In this README, "Lavalink" means whichever of the two you run.
-2. Add SonaraSrc to your Lavalink `application.yml` with JitPack. Replace `VERSION` with the latest release shown on the badge above (for example `1.2.0`):
+2. Add SonaraSrc to your Lavalink `application.yml` with JitPack. Replace `VERSION` with the latest release shown on the badge above (for example `1.3.0`):
 
 ```yaml
 lavalink:
