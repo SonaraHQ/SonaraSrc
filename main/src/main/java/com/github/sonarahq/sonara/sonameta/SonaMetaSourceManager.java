@@ -113,6 +113,25 @@ public class SonaMetaSourceManager implements AudioSourceManager, HttpConfigurab
 		}
 	}
 
+	@Nullable
+	public String isrc(String source, String id) {
+		if (!PREFIXES.containsKey(source) || id == null || id.isBlank()) {
+			return null;
+		}
+
+		try {
+			var request = new HttpGet(this.url + "/v1/tracks/" + source + "/" + URLEncoder.encode(id, StandardCharsets.UTF_8));
+			if (this.key != null) {
+				request.setHeader("Authorization", this.key);
+			}
+			var json = SonaraTools.fetchResponseAsJson(this.httpInterfaceManager.getInterface(), request);
+			return json == null ? null : json.get("isrc").text();
+		} catch (Exception e) {
+			log.debug("SonaMeta has no ISRC for {}:{}: {}", source, id, e.getMessage());
+			return null;
+		}
+	}
+
 	private static List<AudioTrack> decodeAll(AudioPlayerManager manager, List<JsonBrowser> values) throws IOException {
 		var tracks = new ArrayList<AudioTrack>(values.size());
 		for (var value : values) {
