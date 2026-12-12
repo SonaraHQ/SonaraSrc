@@ -1,14 +1,14 @@
 # AGENTS.md
 
-Notes for AI coding agents working on Sonara. Humans are welcome to read it too.
+Notes for AI coding agents working on SonaraSrc. Humans are welcome to read it too.
 
 We're happy to get contributions written with AI, and just as happy to get ones written by hand. Both are held to the same bar: the change works, it's small enough to review, and a person stands behind it. This file is about meeting that bar when an agent does part of the work. If the person you're working for or a maintainer tells you something different, do what they say.
 
 Codex, Cursor, Windsurf, Zed, Jules and most other agents read this file directly. `CLAUDE.md` (Claude Code), `GEMINI.md` (Gemini CLI) and `.github/copilot-instructions.md` (GitHub Copilot) point here. Keep the rules in this file so they don't drift apart.
 
-## What Sonara is
+## What SonaraSrc is
 
-Sonara is a [Lavalink](https://github.com/lavalink-devs/Lavalink) 4 plugin that adds music sources (Spotify, Deezer, Apple Music, Tidal and more) and lyrics sources. It's a fork of [PulseLink](https://github.com/ItzRandom23/PulseLink), which is based on [LavaSrc](https://github.com/topi314/LavaSrc). Spotify playlists, recommendations and lyrics go through [Sonara-API](https://github.com/SonaraHQ/Sonara-API), which users host themselves.
+SonaraSrc is a [Lavalink](https://github.com/lavalink-devs/Lavalink) 4 plugin that adds music sources (Spotify, Deezer, Apple Music, Tidal and more) and lyrics sources. It's a fork of [PulseLink](https://github.com/ItzRandom23/PulseLink), which is based on [LavaSrc](https://github.com/topi314/LavaSrc). Spotify playlists, recommendations and lyrics go through [Sonara-API](https://github.com/SonaraHQ/Sonara-API), which users host themselves.
 
 - `main/`: the source managers, one package per service (`spotify/`, `deezer/`, `genius/`, ...).
 - `plugin/`: the Lavalink plugin: config classes, registration (`SonaraPlugin`) and the REST endpoints.
@@ -24,7 +24,7 @@ Sonara is a [Lavalink](https://github.com/lavalink-devs/Lavalink) 4 plugin that 
 
 ## Rules that matter here
 
-- **No built-in third-party servers.** Sonara never talks to a server the user didn't configure. Don't add default URLs for proxies, resolvers or token services.
+- **No built-in third-party servers.** SonaraSrc never talks to a server the user didn't configure. Don't add default URLs for proxies, resolvers or token services.
 - **Secrets stay out of the repo and the logs.** Never commit or log `sp_dc` cookies, Deezer `arl` values, client secrets, API keys or tokens. Credentials in a configured URL are sent as headers, not left in the logged URL.
 - **New options are documented.** A new setting goes under `plugins.sonara` and gets an entry in `application.example.yml` and the README.
 - **Keep the credits.** Don't remove LICENSE, NOTICE or the PulseLink and LavaSrc credits.
