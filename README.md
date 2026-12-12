@@ -183,7 +183,7 @@ Playback modes:
 | Spotify | Mirror | Requires `clientId` / `clientSecret` and your own [Sonara-API](#spotify). |
 | Amazon Music | Mirror | Requires `apiUrl`, a compatible Amazon Music API server. There is no default. |
 | Apple Music | Mirror | `mediaAPIToken` is optional. |
-| Tidal | Mirror / Direct | Uses the built-in default token; direct streaming also needs hifi-api. |
+| Tidal | Mirror / Direct | Links load with the built-in default token, but Tidal refuses `tdsearch:` with it (401). Direct streaming also needs your own hifi-api server (`hifiApis`). |
 | Qobuz | Mirror | `userOauthToken` is required. |
 | Deezer | Direct | Requires `arl` and `masterDecryptionKey`. |
 | Yandex Music | Direct | Requires `accessToken`. |
@@ -200,7 +200,7 @@ Playback modes:
 Credentials and external requirements:
 - No credentials required: Pandora, Gaana, SoundCloud, FloweryTTS
 - Self-hosted servers: Spotify needs Sonara-API, Amazon Music needs `apiUrl`
-- Optional overrides: Apple Music `mediaAPIToken`, Tidal `token` or `appId`/`appSecret`, Audiomack `consumerKey` / `consumerSecret`, JioSaavn `decryption`, Pandora `remoteTokenUrl` / `csrfToken` / `authToken`
+- Optional overrides: Apple Music `mediaAPIToken`, Tidal `token`, Audiomack `consumerKey` / `consumerSecret`, JioSaavn `decryption`, Pandora `remoteTokenUrl` / `csrfToken` / `authToken`
 - Required credentials: Spotify `clientId` / `clientSecret`, Deezer `arl` and `masterDecryptionKey`, Yandex Music `accessToken`, VK Music `userToken`, Qobuz `userOauthToken`
 - Other required setup: `yt-dlp` installed for yt-dlp, and the new YouTube source plugin for YouTube playback
 
@@ -259,7 +259,7 @@ PulseLink is based on [LavaSrc](https://github.com/topi314/LavaSrc) by topi314 a
 Changes in SonaraSrc compared to PulseLink:
 - Renamed to SonaraSrc (packages `com.github.sonarahq.sonara`, plugin `sonara-plugin`, config `plugins.sonara`, runtime endpoint `PATCH /v4/sonara/config`).
 - Spotify no longer depends on PulseLink's resolver server: tracks, albums, artists and search use the Spotify Web API (`clientId` / `clientSecret`), and playlists, recommendations and lyrics use your own [Sonara-API](https://github.com/SonaraHQ/Sonara-API) server (`resolvePlaylistUrl`). The `spotify.apiUrl` setting is removed.
-- No built-in third-party server addresses: `anonymousTokenUrl` and Amazon Music's new `apiUrl` have no defaults.
+- No default server addresses for `anonymousTokenUrl` and Amazon Music's new `apiUrl`. Two sources still default to a third-party server when you enable them: Gaana (`gaana.apiUrl`) and Pandora (`pandora.remoteTokenUrl`).
 - Credentials in `resolvePlaylistUrl` and `anonymousTokenUrl` are sent as a Basic Authorization header instead of in the request URL.
 - New lyrics sources: Genius (`lyrics-sources.genius`) and Spotify through Sonara-API (`lyrics-sources.spotify`).
 - Deezer lyrics work again: the request now sends the session cookies its token belongs to, instead of failing with "Invalid CSRF token".

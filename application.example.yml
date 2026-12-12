@@ -20,6 +20,7 @@ plugins:
       jiosaavn: false
       audiomack: false
       gaana: false
+      soundcloud: false
       pandora: false
       flowerytts: false
       youtube: false
@@ -75,17 +76,22 @@ plugins:
       userToken: "your user token"
       playlistLoadLimit: 1
       artistLoadLimit: 1
-      recommendationsLoadLimit: 10
+      recommendationLoadLimit: 10
     tidal:
       countryCode: "US"
       searchLimit: 6
       # Optional. Override only if you want to use your own Tidal token.
       # token: "your tidal token"
-      # Optional: direct streaming via hifi-api (third-party)
-      hifiApis:
-        - "https://hifi-two.spotisaver.net"
+      # Optional: direct streaming through your own hifi-api server. There is no default.
+      # hifiApis:
+      #   - "https://your-hifi-api"
       # Optional: order of qualities to try for direct streaming
       hifiQualities: [ "HI_RES_LOSSLESS", "LOSSLESS", "HIGH", "LOW" ]
+    qobuz:
+      userOauthToken: "your user oauth token"
+      # Optional. Read from the Qobuz web player when omitted.
+      # appId: "your app id"
+      # appSecret: "your app secret"
     ytdlp:
       path: "yt-dlp"
       searchLimit: 10
