@@ -21,6 +21,7 @@ import com.github.sonarahq.sonara.plugin.service.ProxyConfigurationService;
 import com.github.sonarahq.sonara.protocol.Config;
 import com.github.sonarahq.sonara.qobuz.QobuzAudioSourceManager;
 
+import com.github.sonarahq.sonara.sonameta.SonaMetaSourceManager;
 import com.github.sonarahq.sonara.soundcloud.SoundCloudAudioSourceManager;
 import com.github.sonarahq.sonara.spotify.SpotifySourceManager;
 import com.github.sonarahq.sonara.tidal.TidalSourceManager;
@@ -47,6 +48,7 @@ public class SonaraPlugin implements AudioPlayerManagerConfiguration, SearchMana
 	private final SourcesConfig sourcesConfig;
 	private final LyricsSourcesConfig lyricsSourcesConfig;
 	private AudioPlayerManager manager;
+	private SonaMetaSourceManager sonaMeta;
 	private SpotifySourceManager spotify;
 	private AmazonMusicSourceManager amazonMusic;
 	private AppleMusicSourceManager appleMusic;
@@ -87,11 +89,16 @@ public class SonaraPlugin implements AudioPlayerManagerConfiguration, SearchMana
 		GaanaConfig gaanaConfig,
 		SoundCloudConfig soundCloudConfig,
 		PandoraConfig pandoraConfig,
+		SonaMetaConfig sonaMetaConfig,
 		ProxyConfigurationService proxyConfigurationService
 	) {
 		log.info("Loading Sonara plugin...");
 		this.sourcesConfig = sourcesConfig;
 		this.lyricsSourcesConfig = lyricsSourcesConfig;
+
+		if (sonaMetaConfig.getUrl() != null && !sonaMetaConfig.getUrl().isBlank()) {
+			this.sonaMeta = new SonaMetaSourceManager(sonaMetaConfig.getUrl(), sonaMetaConfig.getKey(), sonaMetaConfig.getSources());
+		}
 
 		if (sourcesConfig.isSpotify()) {
 			this.spotify = new SpotifySourceManager(
@@ -287,6 +294,8 @@ public class SonaraPlugin implements AudioPlayerManagerConfiguration, SearchMana
 	@Override
 	public AudioPlayerManager configure(@NotNull AudioPlayerManager manager) {
 		this.manager = manager;
+		// First, so it sees the identifiers before the native sources, which take whatever it returns null for
+		registerAudioSource("SonaMeta", this.sonaMeta, this.sonaMeta != null, () -> manager.registerSourceManager(this.sonaMeta));
 		registerAudioSource("Spotify", this.spotify, this.sourcesConfig.isSpotify(), () -> manager.registerSourceManager(this.spotify));
 		registerAudioSource("Amazon Music", this.amazonMusic, this.sourcesConfig.isAmazonMusic(), () -> manager.registerSourceManager(this.amazonMusic));
 		registerAudioSource("Apple Music", this.appleMusic, this.sourcesConfig.isAppleMusic(), () -> manager.registerSourceManager(this.appleMusic));

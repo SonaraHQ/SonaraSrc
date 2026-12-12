@@ -114,6 +114,13 @@ plugins:
       #   algorithm: DES
       #   secretKey: "38346591"
       #   transformation: DES/ECB/PKCS5Padding
+    # Optional. A SonaMeta server answers Spotify, Deezer and Apple Music links, searches and recommendations before the
+    # native sources; anything it cannot load, or a failure, falls back to them. Leave url unset to keep the native sources only.
+    # The native sources listed in "sources" stay enabled: they play the tracks SonaMeta returns.
+    # sonameta:
+    #   url: "https://your-sonameta-server"
+    #   key: "" # Optional. Without it the server rate limits this node by IP.
+    #   sources: [ "spotify", "deezer", "applemusic" ] # Drop "spotify" to keep your own Spotify credentials for it.
 server:
   port: 2333
   address: 0.0.0.0
