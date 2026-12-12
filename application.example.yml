@@ -118,7 +118,7 @@ plugins:
     # native sources; anything it cannot load, or a failure, falls back to them. Leave url unset to keep the native sources only.
     # The native sources listed in "sources" stay enabled: they play the tracks SonaMeta returns.
     # sonameta:
-    #   url: "https://your-sonameta-server"
+    #   url: "https://api.hambot.fr/sonameta" # Public instance, 60 requests per minute per IP without a key.
     #   key: "" # Optional. Without it the server rate limits this node by IP.
     #   sources: [ "spotify", "deezer", "applemusic" ] # Drop "spotify" to keep your own Spotify credentials for it.
 server:
