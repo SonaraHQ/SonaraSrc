@@ -9,7 +9,6 @@ import com.github.topi314.lavasearch.result.BasicAudioSearchResult;
 import com.github.sonarahq.sonara.ExtendedAudioSourceManager;
 import com.github.sonarahq.sonara.SonaraTools;
 import com.sedmelluq.discord.lavaplayer.player.AudioPlayerManager;
-import com.sedmelluq.discord.lavaplayer.tools.FriendlyException;
 import com.sedmelluq.discord.lavaplayer.tools.JsonBrowser;
 import com.sedmelluq.discord.lavaplayer.tools.io.HttpClientTools;
 import com.sedmelluq.discord.lavaplayer.tools.io.HttpConfigurable;
@@ -265,10 +264,6 @@ public class DeezerAudioSourceManager extends ExtendedAudioSourceManager impleme
 			if (!track.get("type").text().equals("track")) {
 				continue;
 			}
-			if (!track.get("readable").asBoolean(false)) {
-				log.warn("Skipping track {} by {} because it is not readable. Available countries: {}", track.get("title").text(), track.get("artist").get("name").safeText(), track.get("available_countries").text());
-				continue;
-			}
 			tracks.add(this.parseTrack(track, preview));
 		}
 		return tracks;
@@ -276,8 +271,7 @@ public class DeezerAudioSourceManager extends ExtendedAudioSourceManager impleme
 
 	private AudioTrack parseTrack(JsonBrowser json, boolean preview) {
 		if (!json.get("readable").asBoolean(false)) {
-			throw new FriendlyException("This track is not readable. Available countries: " + json.get("available_countries").text(),
-				FriendlyException.Severity.COMMON, null);
+			log.debug("Track {} is marked as not readable and might fail to play", json.get("id").text());
 		}
 		var id = json.get("id").text();
 		return new DeezerAudioTrack(
