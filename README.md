@@ -243,7 +243,9 @@ SoundCloud fallback notes:
 
 ## Releases
 
-Every Git tag is a release on JitPack: `com.github.SonaraHQ:SonaraSrc:<tag>`. The `versionStr` in `build.gradle` matches the tag, and that is the version Lavalink shows in its log.
+Every Git tag is a release on JitPack: `com.github.SonaraHQ:SonaraSrc:<tag>`. The version comes from Git: a tagged commit builds as its tag, any other commit as its short hash. Lavalink shows it in its log.
+
+To test a change before its release, push it to `dev` and set the version to `dev-SNAPSHOT` in `application.yml`. Lavalink then downloads the latest `dev` build every time it starts. The first start after a push takes about a minute longer, while JitPack builds it. To stay on one build, use its short commit hash as the version. The jar is also attached to the commit's GitHub Actions run.
 
 ## Contributing
 
