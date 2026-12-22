@@ -77,7 +77,14 @@ public class DeezerAudioTrack extends ExtendedAudioTrack {
 		var trackTokenJson = SonaraTools.fetchResponseAsJson(httpInterface, getTrackToken);
 		DeezerAudioSourceManager.checkResponse(trackTokenJson, "Failed to get track token");
 
-		var trackToken = trackTokenJson.get("results").get("TRACK_TOKEN").text();
+		var track = trackTokenJson.get("results");
+		// Without RIGHTS this account can't stream the track, FALLBACK is the release Deezer plays instead
+		if (track.get("RIGHTS").values().isEmpty() && !track.get("FALLBACK").get("TRACK_TOKEN").isNull()) {
+			track = track.get("FALLBACK");
+			log.debug("Track {} is not available, using {} instead", this.trackInfo.identifier, track.get("SNG_ID").text());
+		}
+
+		var trackToken = track.get("TRACK_TOKEN").text();
 
 		var getMediaURL = new HttpPost(DeezerAudioSourceManager.MEDIA_BASE + "/get_url");
 		getMediaURL.setEntity(new StringEntity("{\"license_token\":\"" + licenseToken + "\",\"media\":[{\"type\":\"FULL\",\"formats\":[" + formatFormats(this.sourceManager.getFormats()) + "]}],\"track_tokens\": [\"" + trackToken + "\"]}", ContentType.APPLICATION_JSON));
@@ -85,11 +92,11 @@ public class DeezerAudioTrack extends ExtendedAudioTrack {
 		var json = SonaraTools.fetchResponseAsJson(httpInterface, getMediaURL);
 		DeezerAudioSourceManager.checkResponse(json, "Failed to get media URL");
 
-		return SourceWithFormat.fromResponse(json, trackTokenJson);
+		return SourceWithFormat.fromResponse(json, track);
 	}
 
-	public byte[] getTrackDecryptionKey() throws NoSuchAlgorithmException {
-		var md5 = Hex.encodeHex(MessageDigest.getInstance("MD5").digest(this.trackInfo.identifier.getBytes()), true);
+	public byte[] getTrackDecryptionKey(String trackId) throws NoSuchAlgorithmException {
+		var md5 = Hex.encodeHex(MessageDigest.getInstance("MD5").digest(trackId.getBytes()), true);
 		var master_key = this.sourceManager.getMasterDecryptionKey().getBytes();
 
 		var key = new byte[16];
@@ -163,7 +170,7 @@ public class DeezerAudioTrack extends ExtendedAudioTrack {
 				tracker.keepPlaybackSession(arl, cookieStore.getCookies(), tokens.api, tokens.license);
 				source = this.getSource(httpInterface, tokens.api, tokens.license);
 			}
-			try (var stream = new DeezerPersistentHttpStream(httpInterface, source.url, source.contentLength, this.getTrackDecryptionKey())) {
+			try (var stream = new DeezerPersistentHttpStream(httpInterface, source.url, source.contentLength, this.getTrackDecryptionKey(source.trackId))) {
 				processDelegate(source.format.trackFactory.apply(this.trackInfo, stream), executor);
 			}
 		}
@@ -215,17 +222,19 @@ public class DeezerAudioTrack extends ExtendedAudioTrack {
 	}
 
 	public static class SourceWithFormat {
+		private final String trackId;
 		private final URI url;
 		private final TrackFormat format;
 		private final long contentLength;
 
-		private SourceWithFormat(String url, TrackFormat format, long contentLength) throws URISyntaxException {
+		private SourceWithFormat(String trackId, String url, TrackFormat format, long contentLength) throws URISyntaxException {
+			this.trackId = trackId;
 			this.url = new URI(url);
 			this.format = format;
 			this.contentLength = contentLength;
 		}
 
-		private static SourceWithFormat fromResponse(JsonBrowser json, JsonBrowser trackJson) throws URISyntaxException {
+		private static SourceWithFormat fromResponse(JsonBrowser json, JsonBrowser track) throws URISyntaxException {
 			var media = json.get("data").index(0).get("media").index(0);
 			if (media.isNull()) {
 				throw new FriendlyException("No media found in response", FriendlyException.Severity.COMMON, null);
@@ -233,8 +242,12 @@ public class DeezerAudioTrack extends ExtendedAudioTrack {
 
 			var format = media.get("format").text();
 			var url = media.get("sources").index(0).get("url").text();
-			var contentLength = trackJson.get("results").get("FILESIZE_" + format).asLong(Units.CONTENT_LENGTH_UNKNOWN);
-			return new SourceWithFormat(url, TrackFormat.from(format), contentLength);
+			var contentLength = track.get("FILESIZE_" + format).asLong(Units.CONTENT_LENGTH_UNKNOWN);
+			return new SourceWithFormat(track.get("SNG_ID").text(), url, TrackFormat.from(format), contentLength);
+		}
+
+		public String getTrackId() {
+			return this.trackId;
 		}
 
 		public URI getUrl() {
