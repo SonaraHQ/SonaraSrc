@@ -22,7 +22,7 @@ lavalink:
 
 3. Configure SonaraSrc under `plugins.sonara`. Use [`application.example.yml`](https://github.com/SonaraHQ/SonaraSrc/blob/main/application.example.yml) as the full configuration reference.
 4. For Spotify, set up your own [Sonara-API](#spotify) server.
-5. Start Lavalink and check the log for `Loading Sonara plugin...` and a `Registering ... audio source manager...` line for every source you enabled.
+5. Start Lavalink and check the log for `Loading SonaraSrc plugin...` and a `Registering ... audio source manager...` line for every source you enabled.
 
 > [!IMPORTANT]
 > Do not load SonaraSrc together with LavaSrc or PulseLink. They register the same sources and Lavalink fails to start. When switching, also delete their old jars from Lavalink's `plugins/` folder, since Lavalink loads every jar in that folder.
@@ -233,7 +233,7 @@ SoundCloud fallback notes:
 ## Troubleshooting
 
 - **A source is missing or tracks fail with "missing source manager":** check that your settings are under `plugins.sonara` and that the log shows `Registering <source> audio source manager...`.
-- **Lavalink fails to start with a "conflicting bean definition" error:** another LavaSrc, PulseLink or older Sonara jar is still in `plugins/`. Delete it.
+- **Lavalink fails to start with a "conflicting bean definition" error:** another LavaSrc, PulseLink or older SonaraSrc jar is still in `plugins/`. Delete it.
 - **Spotify playlists do not load:** check that `resolvePlaylistUrl` points at the base URL of your Sonara-API and that Sonara-API answers. A Spotify-made playlist logs a warning when it cannot be loaded without Sonara-API.
 - **Spotify lyrics are missing:** Sonara-API needs `SPOTIFY_SP_DC`; its `/lyrics` route answers 503 without it.
 - **Mirrored tracks do not resolve:** verify your `providers` order and keep a `%QUERY%` fallback after `%ISRC%`.

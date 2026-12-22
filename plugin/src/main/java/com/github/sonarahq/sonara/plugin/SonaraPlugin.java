@@ -92,7 +92,7 @@ public class SonaraPlugin implements AudioPlayerManagerConfiguration, SearchMana
 		SonaMetaConfig sonaMetaConfig,
 		ProxyConfigurationService proxyConfigurationService
 	) {
-		log.info("Loading Sonara plugin...");
+		log.info("Loading SonaraSrc plugin...");
 		this.sourcesConfig = sourcesConfig;
 		this.lyricsSourcesConfig = lyricsSourcesConfig;
 
@@ -435,9 +435,9 @@ public class SonaraPlugin implements AudioPlayerManagerConfiguration, SearchMana
 				}
 			}
 
-			log.info("Sonara runtime config patch applied successfully.");
+			log.info("SonaraSrc runtime config patch applied successfully.");
 		} catch (RuntimeException exception) {
-			log.error("Sonara runtime config patch failed.", exception);
+			log.error("SonaraSrc runtime config patch failed.", exception);
 			throw exception;
 		}
 	}

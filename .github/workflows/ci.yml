@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Sonara
+    name: Build SonaraSrc
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -32,6 +32,6 @@ jobs:
       - name: Upload plugin JAR
         uses: actions/upload-artifact@v7
         with:
-          name: Sonara-Plugin
+          name: sonarasrc-plugin
           path: plugin/build/libs/sonarasrc-plugin-*.jar
           if-no-files-found: error
