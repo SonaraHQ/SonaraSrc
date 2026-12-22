@@ -18,7 +18,7 @@ lavalink:
       repository: "https://jitpack.io"
 ```
 
-   Or install it by hand: download `sonara-plugin-VERSION.jar` from the [latest release](https://github.com/SonaraHQ/SonaraSrc/releases/latest) and put it in Lavalink's `plugins/` folder. Use one way, not both, or Lavalink loads SonaraSrc twice.
+   Or install it by hand: download `sonarasrc-plugin-VERSION.jar` from the [latest release](https://github.com/SonaraHQ/SonaraSrc/releases/latest) and put it in Lavalink's `plugins/` folder. Use one way, not both, or Lavalink loads SonaraSrc twice.
 
 3. Configure SonaraSrc under `plugins.sonara`. Use [`application.example.yml`](https://github.com/SonaraHQ/SonaraSrc/blob/main/application.example.yml) as the full configuration reference.
 4. For Spotify, set up your own [Sonara-API](#spotify) server.

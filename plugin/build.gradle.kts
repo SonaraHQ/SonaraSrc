@@ -3,7 +3,7 @@ plugins {
 }
 
 base {
-	archivesName = "sonara-plugin"
+	archivesName = "sonarasrc-plugin"
 }
 
 lavalinkPlugin {

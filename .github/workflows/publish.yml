@@ -45,7 +45,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: Sonara-Plugin.jar
-          path: plugin/build/libs/sonara-plugin-*.jar
+          path: plugin/build/libs/sonarasrc-plugin-*.jar
 
   release:
     needs: build
@@ -63,7 +63,7 @@ jobs:
       - name: Upload Artifacts to GitHub Release
         uses: ncipollo/release-action@v1
         with:
-          artifacts: sonara-plugin-*.jar
+          artifacts: sonarasrc-plugin-*.jar
           allowUpdates: true
           omitBodyDuringUpdate: true
           omitDraftDuringUpdate: true
