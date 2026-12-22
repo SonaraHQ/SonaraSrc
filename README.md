@@ -249,6 +249,7 @@ To test a change before its release, push it to `dev` and set the version to `de
 
 ## Contributing
 
+- Start from the `dev` branch and open your pull request against it. `dev` is kept up to date with `main`, and every change is tested there before a release.
 - Prefer small, focused changes.
 - Add deterministic unit tests for resolver logic, registration behavior, and config/status safety when you touch those areas.
 - Update this README when config, release expectations, or operational behavior changes.

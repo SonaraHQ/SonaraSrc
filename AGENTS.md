@@ -19,7 +19,7 @@ SonaraSrc is a [Lavalink](https://github.com/lavalink-devs/Lavalink) 4 plugin th
 
 - Read the code around what you're changing and copy how it does things. Each source manager follows the same pattern; a new one should look like its neighbours.
 - Check open issues and PRs first. If someone is already working on the same thing, say so instead of building a second version.
-- Base your branch on current `main`.
+- Base your branch on current `dev`, and open the PR against `dev`. It's kept up to date with `main`, and every change is tested there. Maintainers merge it into `main` when they release.
 - Look at the working tree. Changes you didn't make belong to someone else: don't commit, reformat or discard them.
 
 ## Rules that matter here
@@ -40,7 +40,7 @@ You need JDK 17. Newer JDKs are too new for the Gradle version this project uses
 ./gradlew build
 ```
 
-A build that passes doesn't prove a source works. When you change how a source loads tracks, playlists or lyrics, run it in a real Lavalink with the plugin and try the URLs or queries you changed. If you couldn't do that, say which parts you didn't test.
+A build that passes doesn't prove a source works. When you change how a source loads tracks, playlists or lyrics, run it in a real Lavalink with the plugin and try the URLs or queries you changed. Once your commit is on `dev`, its short hash works as the plugin version (see Releases in the README). If you couldn't do that, say which parts you didn't test.
 
 Only add tests that would catch a real bug: parsers, URL matching, edge cases that are easy to break. Check that a regression test fails without your fix. Don't add tests that repeat the implementation or only test getters.
 

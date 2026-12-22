@@ -2,6 +2,7 @@
 
 The full instructions for coding agents are in [AGENTS.md](../AGENTS.md) at the repository root. Read it before you change anything. The rules that matter most:
 
+- Base your branch on `dev` and open the PR against `dev`: every change is tested there before a release.
 - SonaraSrc is a Lavalink 4 plugin. Source managers live in `main/`, the plugin wiring and config in `plugin/`, client types in `protocol/`.
 - Never add default URLs for third-party servers. SonaraSrc only talks to servers the user configured.
 - Never commit or log `sp_dc` cookies, Deezer `arl` values, client secrets, API keys or tokens.
