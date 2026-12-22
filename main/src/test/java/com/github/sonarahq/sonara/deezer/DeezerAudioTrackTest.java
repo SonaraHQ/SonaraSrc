@@ -1,5 +1,6 @@
 package com.github.sonarahq.sonara.deezer;
 
+import com.github.sonarahq.sonara.SonaraTools;
 import com.sedmelluq.discord.lavaplayer.tools.JsonBrowser;
 import com.sedmelluq.discord.lavaplayer.tools.io.HttpInterface;
 import com.sedmelluq.discord.lavaplayer.track.AudioReference;
@@ -13,7 +14,11 @@ import org.apache.http.util.EntityUtils;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.net.ServerSocket;
+import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -55,6 +60,41 @@ class DeezerAudioTrackTest {
 		doReturn(JsonBrowser.parse("{\"error\":{\"type\":\"DataException\",\"message\":\"no data\",\"code\":800}}")).when(sourceManager).getJson(any());
 
 		assertEquals(AudioReference.NO_TRACK, sourceManager.loadItem("https://www.deezer.com/track/99999999999", false));
+	}
+
+	@Test
+	void sendsAPostAgainWhenTheKeptConnectionWasDropped() throws Exception {
+		try (var server = new ServerSocket(0)) {
+			var thread = new Thread(() -> dropTheFirstConnection(server));
+			thread.setDaemon(true);
+			thread.start();
+
+			var http = new DeezerAudioSourceManager("0123456789abcdef", "arl").getHttpInterface();
+			for (int i = 0; i < 2; i++) {
+				var request = new HttpPost("http://127.0.0.1:" + server.getLocalPort());
+				request.setEntity(new StringEntity("{}"));
+				assertEquals("ok", SonaraTools.fetchResponseAsJson(http, request).text());
+			}
+		}
+	}
+
+	private static void dropTheFirstConnection(ServerSocket server) {
+		try {
+			for (int connection = 0; ; connection++) {
+				try (var socket = server.accept()) {
+					var reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.ISO_8859_1));
+					while (!reader.readLine().isEmpty()) {
+					}
+					reader.skip(2);
+					socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\n\"ok\"".getBytes(StandardCharsets.ISO_8859_1));
+					if (connection == 0) {
+						reader.readLine();
+						socket.setSoLinger(true, 0);
+					}
+				}
+			}
+		} catch (IOException ignored) {
+		}
 	}
 
 	private static DeezerAudioTrack track(String id) {

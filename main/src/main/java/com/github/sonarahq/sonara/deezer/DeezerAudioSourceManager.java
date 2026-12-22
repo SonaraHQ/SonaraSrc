@@ -19,6 +19,7 @@ import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpPost;
 import org.apache.http.entity.StringEntity;
+import org.apache.http.impl.client.DefaultHttpRequestRetryHandler;
 import org.apache.http.impl.client.HttpClientBuilder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -84,6 +85,8 @@ public class DeezerAudioSourceManager extends ExtendedAudioSourceManager impleme
 		this.tokenTracker = new DeezerTokenTracker(this, arl);
 		this.formats = formats != null && formats.length > 0 ? formats : DeezerAudioTrack.TrackFormat.DEFAULT_FORMATS;
 		this.httpInterfaceManager = HttpClientTools.createCookielessThreadLocalManager();
+		/* every POST to Deezer only reads data, so it is safe to send again when a kept connection was dropped */
+		this.httpInterfaceManager.configureBuilder(builder -> builder.setRetryHandler(new DefaultHttpRequestRetryHandler(3, true)));
 	}
 
 	public boolean validateDecryptionKey(String masterDecryptionKey) {
