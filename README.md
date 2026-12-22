@@ -9,7 +9,7 @@ SonaraSrc is a fork of [PulseLink](https://github.com/ItzRandom23/PulseLink), wh
 ## Quick Start
 
 1. Set up [SonaLink](https://github.com/SonaraHQ/SonaLink): download `SonaLink.jar` from its [latest release](https://github.com/SonaraHQ/SonaLink/releases/latest), or use the Docker image `ghcr.io/sonarahq/sonalink:1`. SonaLink needs Java 25. Plain Lavalink 4 works too, with the same steps. In this README, "Lavalink" means whichever of the two you run.
-2. Add SonaraSrc to your Lavalink `application.yml` with JitPack. Replace `VERSION` with the latest release shown on the badge above (for example `1.1.2`):
+2. Add SonaraSrc to your Lavalink `application.yml` with JitPack. Replace `VERSION` with the latest release shown on the badge above (for example `1.3.0`):
 
 ```yaml
 lavalink:
@@ -104,9 +104,38 @@ plugins:
 - If you put Sonara-API behind a reverse proxy that asks for a login (Basic authentication), you can add the login to both URLs (`https://user:password@host`). SonaraSrc sends it as an Authorization header and removes it from the request URL, so it does not show up in logs.
 - Without `clientId` / `clientSecret`, the Web API calls use the anonymous token from `anonymousTokenUrl` instead.
 
+### SonaMeta (optional)
+
+A [SonaMeta](https://github.com/SonaraHQ) server can answer Spotify, Deezer and Apple Music links, playlists, albums, searches (`spsearch:`, `dzsearch:`, `amsearch:`, `dzisrc:`) and autoplay recommendations (`sprec:mix:track:`, `dzrec:`) without the Spotify Web API. Its tracks are encoded like SonaraSrc's, so they come back as Spotify, Deezer or Apple Music tracks and the native sources play them.
+
+```yaml
+plugins:
+  sonara:
+    sonameta:
+      url: "https://api.hambot.fr/sonameta"
+      key: ""
+      sources: [ "spotify", "deezer", "applemusic" ]
+```
+
+- `https://api.hambot.fr/sonameta` is a public SonaMeta instance. Without a key it allows 60 requests per minute per IP.
+- Without `url`, nothing changes: the native sources load everything, as before.
+- SonaMeta is asked first. When it finds nothing, fails or is unreachable, the native source loads the identifier as usual.
+- `sources` picks what goes through SonaMeta. If your Spotify credentials work (Spotify Premium app), drop `spotify` to keep loading Spotify natively.
+- The native sources in `sources` must stay enabled: they play the tracks SonaMeta returns. A track of a disabled source is skipped.
+- `key` lifts the server's rate limit; without it, the node is limited by its IP.
+
 ### Lyrics
 
-Lavalink's lyrics endpoint comes from the [LavaLyrics plugin](https://github.com/topi314/LavaLyrics). Install it next to SonaraSrc, then turn on the lyrics sources you want:
+Lavalink's lyrics endpoints come from [SonaLyrics](https://github.com/SonaraHQ/SonaLyrics), our fork of the [LavaLyrics plugin](https://github.com/topi314/LavaLyrics). Install it next to SonaraSrc (use SonaLyrics or LavaLyrics, not both):
+
+```yaml
+lavalink:
+  plugins:
+    - dependency: "com.github.SonaraHQ.SonaLyrics:lavalyrics-plugin:1.1.0"
+      repository: "https://jitpack.io"
+```
+
+Then turn on the lyrics sources you want. SonaLyrics keeps LavaLyrics' `plugins.lavalyrics` config:
 
 ```yaml
 plugins:
@@ -137,13 +166,17 @@ plugins:
 | Yandex Music | `yandexmusic` | depends | `yandexmusic.accessToken` |
 | VK Music | `vkmusic` | depends | `vkmusic.userToken` |
 
-SonaraSrc bundles a LavaLyrics build in which one failing source no longer fails the whole lookup: the next source is asked instead, and a song without lyrics returns "no lyrics" instead of an error. Live lyrics also pick up again after a backwards seek. LRCLIB and Genius search by the track's title and artist.
+SonaraSrc bundles SonaLyrics' `LyricsManager`, in which one failing source no longer fails the whole lookup: the next source is asked instead, and a song without lyrics returns "no lyrics" instead of an error. On SonaLink, SonaLyrics also keeps live lyrics in sync after a backwards seek. LRCLIB and Genius search by the track's title and artist.
 
 ## Providers and Mirroring
 
 SonaraSrc mirrors playback for services that do not stream directly.
 
 When a track is requested, SonaraSrc builds a provider query using the track ISRC if available, then falls back to a title/artist query. Configure the fallback order with `plugins.sonara.providers`.
+
+A track without an ISRC (most Spotify playlist tracks) asks SonaMeta for one when it is played, if SonaMeta is configured, so `%ISRC%` providers still apply.
+
+A title/artist query only plays a result that is the same recording: once the artists' names and words such as "feat.", "Official Video" or "Topic" are taken out, both titles must hold the same words, one of the artists must appear in the result, and the lengths must be at most 10 seconds apart. A karaoke, sped up, slowed or remix version, or another song sharing the title, is skipped, and the next result or provider is tried. When no provider finds the same recording, the closest result plays: one holding every word of the title, no version word (slowed, sped up, karaoke, instrumental, remix, cover, live...) and a length at most 10 seconds away, else the first result.
 
 Playback modes:
 - Mirror: metadata only, audio comes from your configured providers.
@@ -154,9 +187,9 @@ Playback modes:
 | Spotify | Mirror | Requires `clientId` / `clientSecret` and your own [Sonara-API](#spotify). |
 | Amazon Music | Mirror | Requires `apiUrl`, a compatible Amazon Music API server. There is no default. |
 | Apple Music | Mirror | `mediaAPIToken` is optional. |
-| Tidal | Mirror / Direct | Uses the built-in default token; direct streaming also needs hifi-api. |
+| Tidal | Mirror / Direct | Links load with the built-in default token, but Tidal refuses `tdsearch:` with it (401). Direct streaming also needs your own hifi-api server (`hifiApis`). |
 | Qobuz | Mirror | `userOauthToken` is required. |
-| Deezer | Direct | Requires `arl` and `masterDecryptionKey`. |
+| Deezer | Direct | Requires `arl` and `masterDecryptionKey`. One logged in session per `arl` is reused for an hour, like the Deezer web player, and renewed when Deezer refuses it. |
 | Yandex Music | Direct | Requires `accessToken`. |
 | VK Music | Direct | Requires `userToken`. |
 | JioSaavn | Direct | Uses built-in decryption defaults; `decryption` can be overridden in config. |
@@ -171,7 +204,7 @@ Playback modes:
 Credentials and external requirements:
 - No credentials required: Pandora, Gaana, SoundCloud, FloweryTTS
 - Self-hosted servers: Spotify needs Sonara-API, Amazon Music needs `apiUrl`
-- Optional overrides: Apple Music `mediaAPIToken`, Tidal `token` or `appId`/`appSecret`, Audiomack `consumerKey` / `consumerSecret`, JioSaavn `decryption`, Pandora `remoteTokenUrl` / `csrfToken` / `authToken`
+- Optional overrides: Apple Music `mediaAPIToken`, Tidal `token`, Audiomack `consumerKey` / `consumerSecret`, JioSaavn `decryption`, Pandora `remoteTokenUrl` / `csrfToken` / `authToken`
 - Required credentials: Spotify `clientId` / `clientSecret`, Deezer `arl` and `masterDecryptionKey`, Yandex Music `accessToken`, VK Music `userToken`, Qobuz `userOauthToken`
 - Other required setup: `yt-dlp` installed for yt-dlp, and the new YouTube source plugin for YouTube playback
 
@@ -228,11 +261,11 @@ SonaraSrc is a fork of [PulseLink](https://github.com/ItzRandom23/PulseLink) by 
 PulseLink is based on [LavaSrc](https://github.com/topi314/LavaSrc) by topi314 and community contributors.
 
 Changes in SonaraSrc compared to PulseLink:
-- Renamed to SonaraSrc (packages `com.github.vexify4103.sonara`, plugin `sonara-plugin`, config `plugins.sonara`, runtime endpoint `PATCH /v4/sonara/config`).
+- Renamed to SonaraSrc (packages `com.github.sonarahq.sonara`, plugin `sonara-plugin`, config `plugins.sonara`, runtime endpoint `PATCH /v4/sonara/config`).
 - Spotify no longer depends on PulseLink's resolver server: tracks, albums, artists and search use the Spotify Web API (`clientId` / `clientSecret`), and playlists, recommendations and lyrics use your own [Sonara-API](https://github.com/SonaraHQ/Sonara-API) server (`resolvePlaylistUrl`). The `spotify.apiUrl` setting is removed.
-- No built-in third-party server addresses: `anonymousTokenUrl` and Amazon Music's new `apiUrl` have no defaults.
+- No default server addresses for `anonymousTokenUrl` and Amazon Music's new `apiUrl`. Two sources still default to a third-party server when you enable them: Gaana (`gaana.apiUrl`) and Pandora (`pandora.remoteTokenUrl`).
 - Credentials in `resolvePlaylistUrl` and `anonymousTokenUrl` are sent as a Basic Authorization header instead of in the request URL.
 - New lyrics sources: Genius (`lyrics-sources.genius`) and Spotify through Sonara-API (`lyrics-sources.spotify`).
 - Deezer lyrics work again: the request now sends the session cookies its token belongs to, instead of failing with "Invalid CSRF token".
 - LRCLIB synced lyrics without a space after the timestamp no longer fail the whole lyrics request.
-- Bundles a LavaLyrics build where one failing lyrics source no longer fails the whole lookup, and live lyrics keep working after seeking backwards.
+- Bundles [SonaLyrics](https://github.com/SonaraHQ/SonaLyrics), our LavaLyrics fork, where one failing lyrics source no longer fails the whole lookup.
