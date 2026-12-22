@@ -493,7 +493,7 @@ public class DeezerAudioSourceManager extends ExtendedAudioSourceManager impleme
 
 	private AudioItem getTrack(String id, boolean preview) throws IOException {
 		var json = this.getJson(PUBLIC_API_BASE + "/track/" + id);
-		if (json == null) {
+		if (json == null || json.get("id").isNull()) {
 			return AudioReference.NO_TRACK;
 		}
 		return this.parseTrack(json, preview);

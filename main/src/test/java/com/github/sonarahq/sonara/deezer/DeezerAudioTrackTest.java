@@ -1,6 +1,8 @@
 package com.github.sonarahq.sonara.deezer;
 
+import com.sedmelluq.discord.lavaplayer.tools.JsonBrowser;
 import com.sedmelluq.discord.lavaplayer.tools.io.HttpInterface;
+import com.sedmelluq.discord.lavaplayer.track.AudioReference;
 import com.sedmelluq.discord.lavaplayer.track.AudioTrackInfo;
 import org.apache.http.HttpVersion;
 import org.apache.http.client.methods.CloseableHttpResponse;
@@ -16,6 +18,8 @@ import java.io.IOException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -43,6 +47,14 @@ class DeezerAudioTrackTest {
 		var source = track("4288426").getSource(http, "api", "license");
 		assertEquals("4288426", source.getTrackId());
 		assertTrue(mediaRequest(http).contains("\"token\""));
+	}
+
+	@Test
+	void findsNothingForATrackDeezerDoesNotHave() throws Exception {
+		var sourceManager = mock(DeezerAudioSourceManager.class, CALLS_REAL_METHODS);
+		doReturn(JsonBrowser.parse("{\"error\":{\"type\":\"DataException\",\"message\":\"no data\",\"code\":800}}")).when(sourceManager).getJson(any());
+
+		assertEquals(AudioReference.NO_TRACK, sourceManager.loadItem("https://www.deezer.com/track/99999999999", false));
 	}
 
 	private static DeezerAudioTrack track(String id) {
