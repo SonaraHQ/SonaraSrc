@@ -7,7 +7,7 @@ base {
 }
 
 lavalinkPlugin {
-	name = "sonara-plugin"
+	name = "SonaraSrc"
 	apiVersion = "4.0.0"
 	serverVersion = "4.0.5"
 	configurePublishing = false

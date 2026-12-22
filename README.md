@@ -245,7 +245,7 @@ SoundCloud fallback notes:
 
 Every Git tag is a release on JitPack: `com.github.SonaraHQ:SonaraSrc:<tag>`. The version comes from Git: a tagged commit builds as its tag, any other commit as its short hash. Lavalink shows it in its log.
 
-To test a change before its release, push it to `dev` and set the version to `dev-SNAPSHOT` in `application.yml`. Lavalink then downloads the latest `dev` build every time it starts. The first start after a push takes about a minute longer, while JitPack builds it. To stay on one build, use its short commit hash as the version. The jar is also attached to the commit's GitHub Actions run.
+To test a change before its release, push it to `dev` and set the version to `dev-SNAPSHOT` in `application.yml`. Lavalink then downloads the latest `dev` build every time it starts. JitPack takes a few minutes to notice a push, and about one more to build it. To test right away, or to stay on one build, use the short commit hash as the version. The jar is also attached to the commit's GitHub Actions run.
 
 ## Contributing
 
@@ -263,7 +263,7 @@ SonaraSrc is a fork of [PulseLink](https://github.com/ItzRandom23/PulseLink) by 
 PulseLink is based on [LavaSrc](https://github.com/topi314/LavaSrc) by topi314 and community contributors.
 
 Changes in SonaraSrc compared to PulseLink:
-- Renamed to SonaraSrc (packages `com.github.sonarahq.sonara`, plugin `sonara-plugin`, config `plugins.sonara`, runtime endpoint `PATCH /v4/sonara/config`).
+- Renamed to SonaraSrc (packages `com.github.sonarahq.sonara`, plugin `SonaraSrc`, config `plugins.sonara`, runtime endpoint `PATCH /v4/sonara/config`).
 - Spotify no longer depends on PulseLink's resolver server: tracks, albums, artists and search use the Spotify Web API (`clientId` / `clientSecret`), and playlists, recommendations and lyrics use your own [Sonara-API](https://github.com/SonaraHQ/Sonara-API) server (`resolvePlaylistUrl`). The `spotify.apiUrl` setting is removed.
 - No default server addresses for `anonymousTokenUrl` and Amazon Music's new `apiUrl`. Two sources still default to a third-party server when you enable them: Gaana (`gaana.apiUrl`) and Pandora (`pandora.remoteTokenUrl`).
 - Credentials in `resolvePlaylistUrl` and `anonymousTokenUrl` are sent as a Basic Authorization header instead of in the request URL.
