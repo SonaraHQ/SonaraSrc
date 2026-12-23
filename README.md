@@ -112,12 +112,12 @@ A [SonaMeta](https://github.com/SonaraHQ) server can answer Spotify, Deezer and 
 plugins:
   sonara:
     sonameta:
-      url: "https://api.hambot.fr/sonameta"
+      url: "https://meta.sonarahq.dev"
       key: ""
       sources: [ "spotify", "deezer", "applemusic" ]
 ```
 
-- `https://api.hambot.fr/sonameta` is a public SonaMeta instance. Without a key it allows 60 requests per minute per IP.
+- `https://meta.sonarahq.dev` is a public SonaMeta instance. Without a key it allows 60 requests per minute per IP.
 - Without `url`, nothing changes: the native sources load everything, as before.
 - SonaMeta is asked first. When it finds nothing, fails or is unreachable, the native source loads the identifier as usual.
 - `sources` picks what goes through SonaMeta. If your Spotify credentials work (Spotify Premium app), drop `spotify` to keep loading Spotify natively.
