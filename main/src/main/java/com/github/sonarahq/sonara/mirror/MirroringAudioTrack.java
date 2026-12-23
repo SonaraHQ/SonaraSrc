@@ -154,9 +154,16 @@ public abstract class MirroringAudioTrack extends ExtendedAudioTrack {
 		return this.sourceManager;
 	}
 
+	// The metadata is already known, so SonaMeta leaves these searches to the native sources
+	public static final class MirrorReference extends AudioReference {
+		public MirrorReference(String query) {
+			super(query, null);
+		}
+	}
+
 	public AudioItem loadItem(String query) {
 		var cf = new CompletableFuture<AudioItem>();
-		this.sourceManager.getAudioPlayerManager().loadItem(query, new AudioLoadResultHandler() {
+		this.sourceManager.getAudioPlayerManager().loadItem(new MirrorReference(query), new AudioLoadResultHandler() {
 
 			@Override
 			public void trackLoaded(AudioTrack track) {

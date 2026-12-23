@@ -2,6 +2,7 @@ package com.github.sonarahq.sonara.sonameta;
 
 import com.github.sonarahq.sonara.ExtendedAudioPlaylist;
 import com.github.sonarahq.sonara.SonaraTools;
+import com.github.sonarahq.sonara.mirror.MirroringAudioTrack;
 import com.sedmelluq.discord.lavaplayer.player.AudioPlayerManager;
 import com.sedmelluq.discord.lavaplayer.source.AudioSourceManager;
 import com.sedmelluq.discord.lavaplayer.tools.io.HttpClientTools;
@@ -70,7 +71,7 @@ public class SonaMetaSourceManager implements AudioSourceManager, HttpConfigurab
 	@Override
 	public AudioItem loadItem(AudioPlayerManager manager, AudioReference reference) {
 		var identifier = reference.identifier;
-		if (this.prefixes.stream().noneMatch(prefix -> identifier.regionMatches(true, 0, prefix, 0, prefix.length()))) {
+		if (reference instanceof MirroringAudioTrack.MirrorReference || this.prefixes.stream().noneMatch(prefix -> identifier.regionMatches(true, 0, prefix, 0, prefix.length()))) {
 			return null;
 		}
 
