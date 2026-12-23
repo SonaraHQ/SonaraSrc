@@ -9,7 +9,7 @@ SonaraSrc is a fork of [PulseLink](https://github.com/ItzRandom23/PulseLink), wh
 ## Quick Start
 
 1. Set up [SonaLink](https://github.com/SonaraHQ/SonaLink): download `SonaLink.jar` from its [latest release](https://github.com/SonaraHQ/SonaLink/releases/latest), or use the Docker image `ghcr.io/sonarahq/sonalink:1`. SonaLink needs Java 25. Plain Lavalink 4 works too, with the same steps. In this README, "Lavalink" means whichever of the two you run.
-2. Add SonaraSrc to your Lavalink `application.yml` with JitPack. Replace `VERSION` with the latest release shown on the badge above (for example `1.3.2`):
+2. Add SonaraSrc to your Lavalink `application.yml` with JitPack. Replace `VERSION` with the latest release shown on the badge above (for example `1.4.0`):
 
 ```yaml
 lavalink:
@@ -240,10 +240,11 @@ curl -X PATCH http://localhost:2333/v4/sonara/config \
   -d '{ "sonameta": { "key": "new-key" }, "deezer": { "arl": "new-arl" } }'
 ```
 
-- **What changes:** every setting under `plugins.sonara`.
+- **What changes:** every setting under `plugins.sonara`, with the exceptions below.
 - **Turning a source off:** `{ "sources": { "deezer": false } }` stops its searches and links, SonaMeta included. The tracks already in a queue keep playing, and `true` turns it on again. `lyrics-sources` works the same way. `/v4/info` keeps listing the source.
 - **Before turning off a source named in `providers`:** Spotify and Apple Music tracks get their audio from it. With `dzisrc:` as the only provider, turning Deezer off leaves them silent.
-- **What needs a restart:** turning on a source that was off when the node started, and adding SonaMeta to a node that started without its `url`. Lavalink lists its sources only once.
+- **What needs a restart:** turning on a source that was off when the node started (answers 400), and adding SonaMeta to a node that started without its `url` (ignored, with a warning in the log). Lavalink lists its sources only once.
+- **What cannot be emptied:** an empty Apple Music `mediaAPIToken`, an empty Qobuz `appId` or `appSecret`, empty yt-dlp arguments and a load limit of `0` leave the current value in place.
 - **What stays:** a setting you leave out or set to `null` keeps its value. Changing a list replaces the whole list.
 - **On error:** an unknown name or a wrong value answers 400 and changes nothing. Settings of a source that is off are ignored, with a warning in the log.
 - **Until the restart:** nothing is written to `application.yml`. Change it there too, or the old value comes back when the node restarts.
