@@ -1,5 +1,6 @@
 package com.github.sonarahq.sonara.plugin;
 
+import com.github.sonarahq.sonara.mirror.MirrorResolutionContext;
 import com.github.sonarahq.sonara.mirror.MirroringAudioSourceManager;
 import com.github.sonarahq.sonara.mirror.MirroringAudioTrack;
 import com.github.sonarahq.sonara.plugin.config.*;
@@ -32,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -182,6 +184,34 @@ class SonaraPluginRuntimeConfigTest {
 		assertTrue(this.requests.contains("/token"));
 		assertFalse(this.requests.contains("/v4/loadtracks"));
 		player.shutdown();
+	}
+
+	@Test
+	void onlyATrackWithoutAnIsrcAsksSonaMetaForIt() {
+		assertEquals(List.of("/v1/tracks/spotify/1"), this.isrcRequests("spotify", null));
+		assertEquals(List.of("/v1/tracks/applemusic/1"), this.isrcRequests("applemusic", null));
+		assertEquals(List.of(), this.isrcRequests("applemusic", "GBARL9300135"));
+		assertEquals(List.of(), this.isrcRequests("tidal", null));
+	}
+
+	private List<String> isrcRequests(String sourceName, String isrc) {
+		this.requests.clear();
+		var sources = ArgumentCaptor.forClass(AudioSourceManager.class);
+		verify(this.manager, atLeastOnce()).registerSourceManager(sources.capture());
+		var source = mock(MirroringAudioSourceManager.class);
+		when(source.getSourceName()).thenReturn(sourceName);
+		var track = mock(MirroringAudioTrack.class);
+		when(track.getSourceManager()).thenReturn(source);
+		when(track.getIdentifier()).thenReturn("1");
+		when(track.getInfo()).thenReturn(new AudioTrackInfo("title", "author", 1, "1", false, null, null, isrc));
+		when(track.loadItem(anyString())).thenReturn(AudioReference.NO_TRACK);
+
+		for (var registered : sources.getAllValues()) {
+			if (registered instanceof Switchable.Audio<?> audio && audio.source() instanceof MirroringAudioSourceManager mirroring) {
+				mirroring.getResolver().apply(track, new MirrorResolutionContext(sourceName, "1"));
+			}
+		}
+		return List.copyOf(this.requests);
 	}
 
 	private List<String> requestsFor(String identifier) {

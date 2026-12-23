@@ -136,7 +136,7 @@ public class SonaraPlugin implements AudioPlayerManagerConfiguration, SearchMana
 		if (sonaMetaConfig.getUrl() != null && !sonaMetaConfig.getUrl().isBlank()) {
 			this.sonaMeta = new SonaMetaSourceManager(sonaMetaConfig.getUrl(), sonaMetaConfig.getKey(), sonaMetaConfig.getSources());
 			this.configureSonaMeta(sonaMetaConfig);
-			this.mirrorResolver.setIsrcLookup((source, id) -> "spotify".equals(source) ? this.sonaMeta.isrc(source, id) : null);
+			this.mirrorResolver.setIsrcLookup(this.sonaMeta::isrc);
 		}
 
 		if (sourcesConfig.isSpotify()) {

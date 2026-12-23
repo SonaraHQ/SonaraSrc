@@ -174,7 +174,7 @@ SonaraSrc mirrors playback for services that do not stream directly.
 
 When a track is requested, SonaraSrc builds a provider query using the track ISRC if available, then falls back to a title/artist query. Configure the fallback order with `plugins.sonara.providers`.
 
-A track without an ISRC (most Spotify playlist tracks) asks SonaMeta for one when it is played, if SonaMeta is configured, so `%ISRC%` providers still apply. That is the only request mirroring makes to SonaMeta: the providers, `dzisrc:` and `dzsearch:` included, ask their native source directly.
+A Spotify or Apple Music track without an ISRC (most Spotify playlist tracks) asks SonaMeta for one when it is played, if SonaMeta is configured, so `%ISRC%` providers still apply. That is the only request mirroring makes to SonaMeta: the providers, `dzisrc:` and `dzsearch:` included, ask their native source directly. Deezer tracks play from their own id and need none.
 
 A title/artist query only plays a result that is the same recording: once the artists' names and words such as "feat.", "Official Video" or "Topic" are taken out, both titles must hold the same words, one of the artists must appear in the result, and the lengths must be at most 10 seconds apart. A karaoke, sped up, slowed or remix version, or another song sharing the title, is skipped, and the next result or provider is tried. When no provider finds the same recording, the closest result plays: one holding every word of the title, no version word (slowed, sped up, karaoke, instrumental, remix, cover, live...) and a length at most 10 seconds away, else the first result.
 
