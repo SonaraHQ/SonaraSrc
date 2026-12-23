@@ -114,6 +114,8 @@ class SonaraPluginRuntimeConfigTest {
 	void aRefusedPatchChangesNothing() {
 		var refused = List.of(
 			"not json",
+			"null",
+			"{\"sources\":true}",
 			"{\"sonameta\":{\"key\":\"new-key\",\"kye\":\"typo\"}}",
 			"{\"sonameta\":{\"key\":\"new-key\"},\"sonarmeta\":{\"key\":\"typo\"}}",
 			"{\"sonameta\":{\"key\":\"new-key\"},\"yandexmusic\":{\"playlistLoadLimit\":\"many\"}}",
@@ -189,6 +191,21 @@ class SonaraPluginRuntimeConfigTest {
 		this.plugin.updateConfig("{\"sources\":{\"deezer\":false}}");
 		this.startNode();
 		assertEquals("new-key", this.keySentToSonaMeta());
+	}
+
+	@Test
+	void aDamagedFileDoesNotStopTheNode() throws IOException {
+		for (var damaged : List.of("null", "[]", "{\"sonameta.key\":")) {
+			Files.writeString(this.saved(), damaged);
+			this.startNode();
+			assertEquals("old-key", this.keySentToSonaMeta(), damaged);
+		}
+
+		Files.writeString(this.saved(), "{\"spotify.albumloadlimit\":\"many\",\"spotify.gone\":1,\"gone.url\":\"x\",\"sonameta.key\":\"new-key\"}");
+		this.startNode();
+		assertEquals("new-key", this.keySentToSonaMeta());
+		assertTrue(this.plugin.getConfig().contains("\"changed\":[\"sonameta.key\"]"));
+		this.plugin.updateConfig("{\"spotify\":{\"albumLoadLimit\":3}}");
 	}
 
 	@Test

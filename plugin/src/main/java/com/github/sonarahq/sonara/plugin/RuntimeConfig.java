@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.BeanWrapperImpl;
+import org.springframework.boot.context.properties.bind.BindException;
 import org.springframework.boot.context.properties.bind.BindHandler;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
@@ -120,12 +121,33 @@ final class RuntimeConfig {
 		var loaded = new LinkedHashMap<String, Object>();
 		if (Files.exists(this.file)) {
 			try {
-				flatten("", JsonParserFactory.getJsonParser().parseMap(Files.readString(this.file)), loaded);
+				parse(Files.readString(this.file), loaded);
 			} catch (IOException | JsonParseException e) {
 				log.error("Could not read {}, only application.yml is used", this.file, e);
 			}
 		}
+		loaded.entrySet().removeIf(setting -> !this.isReadable(setting.getKey(), setting.getValue()));
 		return loaded;
+	}
+
+	// The file can come from another version of the plugin, or have been edited by hand
+	private boolean isReadable(String name, Object value) {
+		var section = name.split("\\.", 2)[0];
+		var type = section.equals("providers") ? String[].class : SECTIONS.stream()
+			.filter(known -> normalize(known.getKey()).equals(section))
+			.findFirst()
+			.map(Map.Entry::getValue)
+			.orElse(null);
+		try {
+			if (type != null) {
+				this.with(Map.of(name, value)).check(section, type);
+				return true;
+			}
+		} catch (BindException e) {
+			log.debug("Could not read {}", name, e);
+		}
+		log.error("Ignoring {} of {}: this version of SonaraSrc does not have this setting, or cannot read its value", name, this.file);
+		return false;
 	}
 
 	/** What the node starts with */
@@ -152,13 +174,13 @@ final class RuntimeConfig {
 	Map<String, Object> merge(String body) {
 		var patch = new LinkedHashMap<String, Object>();
 		try {
-			flatten("", JsonParserFactory.getJsonParser().parseMap(body), patch);
+			parse(body, patch);
 		} catch (JsonParseException e) {
 			throw refused("The body is not a JSON object");
 		}
 
 		patch.forEach((name, value) -> {
-			if (!NAME.matcher(name).matches()) {
+			if (!NAME.matcher(name).matches() || !name.contains(".") && !name.equals("providers")) {
 				throw refused("Unknown setting: " + name);
 			}
 			if (FILE_ONLY.stream().anyMatch(only -> name.equals(only) || name.startsWith(only + "."))) {
@@ -306,6 +328,15 @@ final class RuntimeConfig {
 
 	static ResponseStatusException refused(String reason) {
 		return new ResponseStatusException(HttpStatus.BAD_REQUEST, reason);
+	}
+
+	private static void parse(String json, Map<String, Object> flat) {
+		var values = JsonParserFactory.getJsonParser().parseMap(json);
+		// "null" is valid JSON
+		if (values == null) {
+			throw new JsonParseException();
+		}
+		flatten("", values, flat);
 	}
 
 	// Null values are ignored
