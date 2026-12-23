@@ -26,12 +26,13 @@ public class SonaraTools {
 		try (CloseableHttpResponse response = httpInterface.execute(request)) {
 			int statusCode = response.getStatusLine().getStatusCode();
 
+			// Not found and no content mean there is nothing, which callers answer with null: not an error
 			if (statusCode == HttpStatus.SC_NOT_FOUND) {
 				var data = IOUtils.toString(response.getEntity().getContent(), StandardCharsets.UTF_8);
-				log.error("Server responded with not found to '{}': {}", request.getURI(), data);
+				log.debug("Server responded with not found to '{}': {}", request.getURI(), data);
 				return null;
 			} else if (statusCode == HttpStatus.SC_NO_CONTENT) {
-				log.error("Server responded with not content to '{}'", request.getURI());
+				log.debug("Server responded with no content to '{}'", request.getURI());
 				return null;
 			} else if (!HttpClientTools.isSuccessWithContent(statusCode)) {
 				var data = IOUtils.toString(response.getEntity().getContent(), StandardCharsets.UTF_8);
