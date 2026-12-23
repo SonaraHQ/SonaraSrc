@@ -52,14 +52,32 @@ public class SonaMetaSourceManager implements AudioSourceManager, HttpConfigurab
 	);
 
 	private final HttpInterfaceManager httpInterfaceManager = HttpClientTools.createDefaultThreadLocalManager();
-	private final String url;
 	@Nullable
-	private final String key;
-	private final List<String> prefixes;
+	private volatile String url;
+	@Nullable
+	private volatile String key;
+	private volatile List<String> prefixes;
 
-	public SonaMetaSourceManager(String url, @Nullable String key, List<String> sources) {
+	public SonaMetaSourceManager(@Nullable String url, @Nullable String key, List<String> sources) {
+		this.setUrl(url);
+		this.setKey(key);
+		this.setSources(sources);
+	}
+
+	// Without a url, the native sources take everything
+	public void setUrl(@Nullable String url) {
+		if (url == null || url.isBlank()) {
+			this.url = null;
+			return;
+		}
 		this.url = url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+	}
+
+	public void setKey(@Nullable String key) {
 		this.key = key == null || key.isBlank() ? null : key;
+	}
+
+	public void setSources(List<String> sources) {
 		this.prefixes = sources.stream().flatMap(source -> PREFIXES.getOrDefault(source.toLowerCase(), List.of()).stream()).toList();
 	}
 
@@ -71,7 +89,7 @@ public class SonaMetaSourceManager implements AudioSourceManager, HttpConfigurab
 	@Override
 	public AudioItem loadItem(AudioPlayerManager manager, AudioReference reference) {
 		var identifier = reference.identifier;
-		if (reference instanceof MirroringAudioTrack.MirrorReference || this.prefixes.stream().noneMatch(prefix -> identifier.regionMatches(true, 0, prefix, 0, prefix.length()))) {
+		if (reference instanceof MirroringAudioTrack.MirrorReference || this.url == null || this.prefixes.stream().noneMatch(prefix -> identifier.regionMatches(true, 0, prefix, 0, prefix.length()))) {
 			return null;
 		}
 
@@ -116,7 +134,7 @@ public class SonaMetaSourceManager implements AudioSourceManager, HttpConfigurab
 
 	@Nullable
 	public String isrc(String source, String id) {
-		if (!PREFIXES.containsKey(source) || id == null || id.isBlank()) {
+		if (this.url == null || !PREFIXES.containsKey(source) || id == null || id.isBlank()) {
 			return null;
 		}
 

@@ -1,0 +1,220 @@
+package com.github.sonarahq.sonara.plugin;
+
+import com.github.sonarahq.sonara.mirror.MirroringAudioSourceManager;
+import com.github.sonarahq.sonara.mirror.MirroringAudioTrack;
+import com.github.sonarahq.sonara.plugin.config.*;
+import com.github.sonarahq.sonara.plugin.service.ProxyConfigurationService;
+import com.github.topi314.lavalyrics.LyricsManager;
+import com.sedmelluq.discord.lavaplayer.player.AudioPlayerManager;
+import com.sedmelluq.discord.lavaplayer.player.DefaultAudioPlayerManager;
+import com.sedmelluq.discord.lavaplayer.source.AudioSourceManager;
+import com.sedmelluq.discord.lavaplayer.tools.io.SeekableInputStream;
+import com.sedmelluq.discord.lavaplayer.track.AudioReference;
+import com.sedmelluq.discord.lavaplayer.track.AudioTrack;
+import com.sedmelluq.discord.lavaplayer.track.AudioTrackInfo;
+import com.sedmelluq.discord.lavaplayer.track.InternalAudioTrack;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class SonaraPluginRuntimeConfigTest {
+
+	private final List<String> requests = new ArrayList<>();
+	private final List<String> receivedKeys = new ArrayList<>();
+	private final AudioPlayerManager manager = mock(AudioPlayerManager.class);
+	private final LyricsManager lyrics = new LyricsManager();
+	private HttpServer server;
+	private SonaraPlugin plugin;
+
+	@BeforeEach
+	void start() throws IOException {
+		// Stands for SonaMeta and Sonara-API
+		this.server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		this.server.createContext("/", exchange -> {
+			this.requests.add(exchange.getRequestURI().getPath());
+			if (exchange.getRequestURI().getPath().equals("/v4/loadtracks")) {
+				this.receivedKeys.add(exchange.getRequestHeaders().getFirst("Authorization"));
+			}
+			exchange.sendResponseHeaders(404, -1);
+			exchange.close();
+		});
+		this.server.start();
+		var url = "http://127.0.0.1:" + this.server.getAddress().getPort();
+
+		var environment = new MockEnvironment()
+			.withProperty("plugins.sonara.sonameta.url", url)
+			.withProperty("plugins.sonara.sonameta.key", "old-key")
+			.withProperty("plugins.sonara.sources.spotify", "true")
+			.withProperty("plugins.sonara.lyrics-sources.spotify", "true")
+			.withProperty("plugins.sonara.spotify.anonymous-token-url", url + "/token")
+			.withProperty("plugins.sonara.spotify.resolve-playlist-url", url)
+			.withProperty("plugins.sonara.sources.yandex-music", "true")
+			.withProperty("plugins.sonara.yandexmusic.access-token", "token");
+		ConfigurationPropertySources.attach(environment);
+		var binder = Binder.get(environment);
+
+		this.plugin = new SonaraPlugin(
+			new SonaraConfig(),
+			binder.bindOrCreate("plugins.sonara.sources", SourcesConfig.class),
+			binder.bindOrCreate("plugins.sonara.lyrics-sources", LyricsSourcesConfig.class),
+			binder.bindOrCreate("plugins.sonara.spotify", SpotifyConfig.class),
+			new AmazonMusicConfig(),
+			new AppleMusicConfig(),
+			new DeezerConfig(),
+			binder.bindOrCreate("plugins.sonara.yandexmusic", YandexMusicConfig.class),
+			new FloweryTTSConfig(),
+			new YouTubeConfig(),
+			new VkMusicConfig(),
+			new TidalConfig(),
+			new QobuzConfig(),
+			new YtdlpConfig(),
+			new JioSaavnConfig(),
+			new AudiomackConfig(),
+			new GaanaConfig(),
+			new SoundCloudConfig(),
+			new PandoraConfig(),
+			binder.bindOrCreate("plugins.sonara.sonameta", SonaMetaConfig.class),
+			new ProxyConfigurationService(),
+			environment
+		);
+		this.plugin.configure(this.manager);
+		this.plugin.configure(this.lyrics);
+	}
+
+	@AfterEach
+	void stop() {
+		this.server.stop(0);
+	}
+
+	@Test
+	void aPatchedKeyIsSentAndTheOtherSettingsStay() {
+		this.plugin.updateConfig("{\"sonameta\":{\"key\":\"new-key\",\"url\":null}}");
+		assertEquals("new-key", this.keySentToSonaMeta());
+
+		this.plugin.updateConfig("{\"sonameta\":{\"sources\":[\"spotify\"]}}");
+		assertEquals("new-key", this.keySentToSonaMeta());
+	}
+
+	@Test
+	void namesOfTheOldEndpointStillWork() {
+		this.plugin.updateConfig("{\"yandexMusic\":{\"accessToken\":\"new-token\"},\"appleMusic\":{\"mediaAPIToken\":\"source is off\"}}");
+	}
+
+	@Test
+	void aRefusedPatchChangesNothing() {
+		var refused = List.of(
+			"not json",
+			"{\"sonameta\":{\"key\":\"new-key\",\"kye\":\"typo\"}}",
+			"{\"sonameta\":{\"key\":\"new-key\"},\"sonarmeta\":{\"key\":\"typo\"}}",
+			"{\"sonameta\":{\"key\":\"new-key\"},\"yandexmusic\":{\"playlistLoadLimit\":\"many\"}}",
+			"{\"sonameta\":{\"key\":\"new-key\"},\"yandexmusic\":{\"accessToken\":\"\"}}",
+			"{\"sonameta\":{\"key\":\"new-key\"},\"sources\":{\"deezer\":true}}"
+		);
+
+		for (var body : refused) {
+			var error = assertThrows(ResponseStatusException.class, () -> this.plugin.updateConfig(body), body);
+			assertEquals(400, error.getStatusCode().value(), body);
+			assertEquals("old-key", this.keySentToSonaMeta(), body);
+		}
+	}
+
+	@Test
+	void aSourceTurnedOffLoadsNothingUntilItIsTurnedOnAgain() {
+		assertTrue(this.requestsFor("spsearch:test").containsAll(List.of("/v4/loadtracks", "/token")));
+
+		this.plugin.updateConfig("{\"sources\":{\"spotify\":false}}");
+		assertEquals(List.of(), this.requestsFor("spsearch:test"));
+
+		this.plugin.updateConfig("{\"sonameta\":{\"key\":\"new-key\"}}");
+		assertEquals(List.of(), this.requestsFor("spsearch:test"));
+
+		this.plugin.updateConfig("{\"sources\":{\"spotify\":true}}");
+		assertTrue(this.requestsFor("spsearch:test").containsAll(List.of("/v4/loadtracks", "/token")));
+	}
+
+	@Test
+	void lyricsTurnOffOnTheirOwn() {
+		assertEquals(List.of("/token"), this.lyricsRequests());
+
+		this.plugin.updateConfig("{\"lyrics-sources\":{\"spotify\":false}}");
+		assertEquals(List.of(), this.lyricsRequests());
+		assertTrue(this.requestsFor("spsearch:test").contains("/token"));
+
+		this.plugin.updateConfig("{\"lyrics-sources\":{\"spotify\":true}}");
+		assertEquals(List.of("/token"), this.lyricsRequests());
+	}
+
+	@Test
+	void mirroringNeverSearchesThroughSonaMeta() {
+		var player = new DefaultAudioPlayerManager();
+		this.plugin.configure(player);
+		var source = mock(MirroringAudioSourceManager.class);
+		when(source.getAudioPlayerManager()).thenReturn(player);
+		var track = new MirroringAudioTrack(new AudioTrackInfo("title", "author", 1, "1", false, null, null, "GBARL9300135"), null, null, null, null, null, false, source) {
+			@Override
+			protected InternalAudioTrack createAudioTrack(AudioTrackInfo trackInfo, SeekableInputStream inputStream) {
+				return null;
+			}
+		};
+
+		this.requests.clear();
+		track.loadItem("spsearch:test");
+		assertTrue(this.requests.contains("/token"));
+		assertFalse(this.requests.contains("/v4/loadtracks"));
+		player.shutdown();
+	}
+
+	private List<String> requestsFor(String identifier) {
+		this.requests.clear();
+		var sources = ArgumentCaptor.forClass(AudioSourceManager.class);
+		verify(this.manager, atLeastOnce()).registerSourceManager(sources.capture());
+		for (var source : sources.getAllValues()) {
+			try {
+				source.loadItem(this.manager, new AudioReference(identifier, null));
+			} catch (RuntimeException ignored) {
+				// The server above answers 404 to everything
+			}
+		}
+		return List.copyOf(this.requests);
+	}
+
+	private List<String> lyricsRequests() {
+		this.requests.clear();
+		var source = mock(AudioSourceManager.class);
+		when(source.getSourceName()).thenReturn("deezer");
+		var track = mock(AudioTrack.class);
+		when(track.getSourceManager()).thenReturn(source);
+		when(track.getInfo()).thenReturn(new AudioTrackInfo("title", "author", 1, "1", false, null, null, "GBARL9300135"));
+		try {
+			this.lyrics.loadLyrics(track);
+		} catch (RuntimeException ignored) {
+			// The server above answers 404 to everything
+		}
+		return List.copyOf(this.requests);
+	}
+
+	private String keySentToSonaMeta() {
+		this.requestsFor("spsearch:test");
+		return this.receivedKeys.get(this.receivedKeys.size() - 1);
+	}
+}

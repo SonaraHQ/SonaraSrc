@@ -13,6 +13,11 @@ lavalinkPlugin {
 	configurePublishing = false
 }
 
+// Lavalink and Spring are compileOnly here, the server brings them
+configurations.testImplementation {
+	extendsFrom(configurations.compileOnly.get())
+}
+
 dependencies {
 	implementation(project(":main"))
 	implementation(project(":protocol"))

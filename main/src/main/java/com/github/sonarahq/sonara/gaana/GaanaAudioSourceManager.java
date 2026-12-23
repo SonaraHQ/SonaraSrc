@@ -64,13 +64,17 @@ public class GaanaAudioSourceManager extends ExtendedAudioSourceManager implemen
 		thread.setDaemon(true);
 		return thread;
 	});
-	private final String apiBase;
+	private volatile String apiBase;
 
 	public GaanaAudioSourceManager() {
 		this(DEFAULT_API_BASE);
 	}
 
 	public GaanaAudioSourceManager(String apiBase) {
+		this.setApiBase(apiBase);
+	}
+
+	public void setApiBase(String apiBase) {
 		if (apiBase == null || apiBase.isBlank()) {
 			this.apiBase = DEFAULT_API_BASE;
 			return;

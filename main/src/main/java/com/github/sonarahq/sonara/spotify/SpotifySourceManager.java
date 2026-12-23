@@ -87,7 +87,7 @@ public class SpotifySourceManager extends MirroringAudioSourceManager
     private static final Logger log = LoggerFactory.getLogger(SpotifySourceManager.class);
 
     private final HttpInterfaceManager httpInterfaceManager = HttpClientTools.createDefaultThreadLocalManager();
-    private final String countryCode;
+    private volatile String countryCode;
     private String clientId;
     private String clientSecret;
     private String anonymousTokenUrl;
@@ -122,17 +122,17 @@ public class SpotifySourceManager extends MirroringAudioSourceManager
 
         super(audioPlayerManager, mirroringAudioTrackResolver);
 
-        if (countryCode == null || countryCode.isEmpty()) {
-            countryCode = "US";
-        }
-
-        this.countryCode = countryCode;
+        this.setCountryCode(countryCode);
 
         this.httpInterfaceManager.configureRequests(config -> RequestConfig.copy(config)
                 .setConnectTimeout(10000)
                 .setConnectionRequestTimeout(10000)
                 .setSocketTimeout(15000)
                 .build());
+    }
+
+    public void setCountryCode(String countryCode) {
+        this.countryCode = countryCode == null || countryCode.isEmpty() ? "US" : countryCode;
     }
 
     public void setPlaylistPageLimit(int playlistPageLimit) {

@@ -51,11 +51,11 @@ public class TidalSourceManager extends MirroringAudioSourceManager implements H
 	private static final String USER_AGENT = "TIDAL/3704 CFNetwork/1220.1 Darwin/20.3.0";
 	private static final Logger log = LoggerFactory.getLogger(TidalSourceManager.class);
 
-	private final String tidalToken;
+	private volatile String tidalToken;
 	private final HttpInterfaceManager httpInterfaceManager;
-	private final String countryCode;
-	private final List<String> hifiApis;
-	private final List<String> hifiQualities;
+	private volatile String countryCode;
+	private volatile List<String> hifiApis;
+	private volatile List<String> hifiQualities;
 	private int searchLimit = 6;
 
 	public TidalSourceManager(String[] providers, String countryCode, Function<Void, AudioPlayerManager> audioPlayerManager, String tidalToken) {
@@ -72,13 +72,29 @@ public class TidalSourceManager extends MirroringAudioSourceManager implements H
 
 	public TidalSourceManager(String countryCode, Function<Void, AudioPlayerManager> audioPlayerManager, MirroringAudioTrackResolver mirroringAudioTrackResolver, String tidalToken, List<String> hifiApis, List<String> hifiQualities) {
 		super(audioPlayerManager, mirroringAudioTrackResolver);
+		this.setCountryCode(countryCode);
+		this.setToken(tidalToken);
+		this.setHifiApis(hifiApis);
+		this.setHifiQualities(hifiQualities);
+		this.httpInterfaceManager = HttpClientTools.createCookielessThreadLocalManager();
+	}
+
+	public void setCountryCode(String countryCode) {
 		this.countryCode = (countryCode == null || countryCode.isEmpty()) ? "US" : countryCode;
+	}
+
+	public void setToken(String tidalToken) {
 		this.tidalToken = (tidalToken == null || tidalToken.isEmpty()) ? DEFAULT_TIDAL_TOKEN : tidalToken;
+	}
+
+	public void setHifiApis(List<String> hifiApis) {
 		this.hifiApis = normalizeHifiApis(hifiApis);
+	}
+
+	public void setHifiQualities(List<String> hifiQualities) {
 		this.hifiQualities = (hifiQualities == null || hifiQualities.isEmpty())
 			? DEFAULT_HIFI_QUALITIES
 			: new ArrayList<>(hifiQualities);
-		this.httpInterfaceManager = HttpClientTools.createCookielessThreadLocalManager();
 	}
 
 	public void setSearchLimit(int searchLimit) {

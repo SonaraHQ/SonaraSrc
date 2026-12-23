@@ -46,13 +46,13 @@ public class FloweryTTSSourceManager implements AudioSourceManager, HttpConfigur
 	}
 
 	public FloweryTTSSourceManager(String voice) {
-		if (voice == null || voice.isEmpty()) {
-			throw new IllegalArgumentException("Default voice must be set");
-		}
-		this.voice = voice;
+		this.setVoice(voice);
 	}
 
 	public void setVoice(String voice) {
+		if (voice == null || voice.isEmpty()) {
+			throw new IllegalArgumentException("Default voice must be set");
+		}
 		this.voice = voice;
 	}
 

@@ -38,7 +38,7 @@ public class DefaultMirroringAudioTrackResolver implements MirroringAudioTrackRe
 		"live", "acoustic", "bit", "8d", "lofi", "piano", "tribute", "emulation", "chipmunk", "boosted");
 	private static final long MAX_LENGTH_GAP_MS = 10_000;
 
-	private String[] providers = {
+	private volatile String[] providers = {
 		"ytsearch:\"" + MirroringAudioSourceManager.ISRC_PATTERN + "\"",
 		"ytsearch:" + MirroringAudioSourceManager.QUERY_PATTERN
 	};
@@ -47,6 +47,10 @@ public class DefaultMirroringAudioTrackResolver implements MirroringAudioTrackRe
 	private BiFunction<String, String, String> isrcLookup;
 
 	public DefaultMirroringAudioTrackResolver(String[] providers) {
+		this.setProviders(providers);
+	}
+
+	public void setProviders(String[] providers) {
 		if (providers != null && providers.length > 0) {
 			this.providers = providers;
 		}

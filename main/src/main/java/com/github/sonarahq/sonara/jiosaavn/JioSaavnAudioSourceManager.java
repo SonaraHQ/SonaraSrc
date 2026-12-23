@@ -56,9 +56,13 @@ public class JioSaavnAudioSourceManager extends ExtendedAudioSourceManager imple
 
 	private static final Logger log = LoggerFactory.getLogger(JioSaavnAudioSourceManager.class);
 	private final HttpInterfaceManager httpInterfaceManager = HttpClientTools.createCookielessThreadLocalManager();
-	private final JioSaavnConfig config;
+	private volatile JioSaavnConfig config;
 
 	public JioSaavnAudioSourceManager(@NotNull JioSaavnConfig config) {
+		this.config = config;
+	}
+
+	public void setConfig(@NotNull JioSaavnConfig config) {
 		this.config = config;
 	}
 

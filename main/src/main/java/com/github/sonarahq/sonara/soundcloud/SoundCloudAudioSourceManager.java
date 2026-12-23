@@ -60,11 +60,15 @@ public class SoundCloudAudioSourceManager extends MirroringAudioSourceManager im
 	private static final Pattern ASSET_PATTERN = Pattern.compile("https://a-v2\\.sndcdn\\.com/assets/[a-zA-Z0-9-]+\\.js");
 	private static final Set<AudioSearchResult.Type> SEARCH_TYPES = Set.of(AudioSearchResult.Type.TRACK);
 
-	private final SoundCloudConfig config;
+	private volatile SoundCloudConfig config;
 	private volatile String clientId;
 
 	public SoundCloudAudioSourceManager(@NotNull SoundCloudConfig config, Function<Void, AudioPlayerManager> audioPlayerManager, MirroringAudioTrackResolver resolver) {
 		super(audioPlayerManager, resolver);
+		this.config = config;
+	}
+
+	public void setConfig(@NotNull SoundCloudConfig config) {
 		this.config = config;
 	}
 

@@ -122,7 +122,7 @@ plugins:
 - SonaMeta is asked first. When it finds nothing, fails or is unreachable, the native source loads the identifier as usual.
 - `sources` picks what goes through SonaMeta. If your Spotify credentials work (Spotify Premium app), drop `spotify` to keep loading Spotify natively.
 - The native sources in `sources` must stay enabled: they play the tracks SonaMeta returns. A track of a disabled source is skipped.
-- `key` lifts the server's rate limit; without it, the node is limited by its IP.
+- `key` gives the node the limit set for that key; without it, the node is limited by its IP.
 
 ### Lyrics
 
@@ -230,6 +230,26 @@ SoundCloud fallback notes:
 - If SoundCloud only exposes a 30-second preview, SonaraSrc resolves a mirror during load and uses the mirror track duration for the queued SoundCloud track.
 - `scsearch:` may be included in mirror providers: playable full SoundCloud search results are used, while preview-only results are skipped without recursive SoundCloud searching.
 
+## Changing the config at runtime
+
+`PATCH /v4/sonara/config` changes the settings of a running node, without cutting the players. It takes the settings of `application.yml`, under the same names:
+
+```sh
+curl -X PATCH http://localhost:2333/v4/sonara/config \
+  -H "Authorization: youshallnotpass" -H "Content-Type: application/json" \
+  -d '{ "sonameta": { "key": "new-key" }, "deezer": { "arl": "new-arl" } }'
+```
+
+- **What changes:** every setting under `plugins.sonara`.
+- **Turning a source off:** `{ "sources": { "deezer": false } }` stops its searches and links, SonaMeta included. The tracks already in a queue keep playing, and `true` turns it on again. `lyrics-sources` works the same way. `/v4/info` keeps listing the source.
+- **Before turning off a source named in `providers`:** Spotify and Apple Music tracks get their audio from it. With `dzisrc:` as the only provider, turning Deezer off leaves them silent.
+- **What needs a restart:** turning on a source that was off when the node started, and adding SonaMeta to a node that started without its `url`. Lavalink lists its sources only once.
+- **What stays:** a setting you leave out or set to `null` keeps its value. Changing a list replaces the whole list.
+- **On error:** an unknown name or a wrong value answers 400 and changes nothing. Settings of a source that is off are ignored, with a warning in the log.
+- **Until the restart:** nothing is written to `application.yml`. Change it there too, or the old value comes back when the node restarts.
+- **Proxies:** changing a `proxy` reopens the connections of its source, which can interrupt what it is playing.
+- **Secrets in the log:** Lavalink logs the body of each request when `logging.request.includePayload` is `true`. Turn it off to keep your keys out of the log.
+
 ## Troubleshooting
 
 - **A source is missing or tracks fail with "missing source manager":** check that your settings are under `plugins.sonara` and that the log shows `Registering <source> audio source manager...`.
@@ -238,7 +258,6 @@ SoundCloud fallback notes:
 - **Spotify lyrics are missing:** Sonara-API needs `SPOTIFY_SP_DC`; its `/lyrics` route answers 503 without it.
 - **Mirrored tracks do not resolve:** verify your `providers` order and keep a `%QUERY%` fallback after `%ISRC%`.
 - **YouTube:** YouTube playback needs the new YouTube source plugin.
-- The runtime `PATCH /v4/sonara/config` endpoint only updates mutable fields present in the payload; null fields are ignored.
 - Local Gradle builds and JitPack builds require Java 17.
 
 ## Releases

@@ -59,7 +59,7 @@ public class DeezerAudioSourceManager extends ExtendedAudioSourceManager impleme
 	public static final Set<AudioSearchResult.Type> SEARCH_TYPES = Set.of(AudioSearchResult.Type.TRACK, AudioSearchResult.Type.ALBUM, AudioSearchResult.Type.PLAYLIST, AudioSearchResult.Type.ARTIST);
 	private static final Logger log = LoggerFactory.getLogger(DeezerAudioSourceManager.class);
 
-	private final String masterDecryptionKey;
+	private volatile String masterDecryptionKey;
 	private final DeezerTokenTracker tokenTracker;
 	private final HttpInterfaceManager httpInterfaceManager;
 	private DeezerAudioTrack.TrackFormat[] formats;
@@ -73,15 +73,7 @@ public class DeezerAudioSourceManager extends ExtendedAudioSourceManager impleme
 	}
 
 	public DeezerAudioSourceManager(String masterDecryptionKey, @Nullable String arl, @Nullable DeezerAudioTrack.TrackFormat[] formats) {
-		if (masterDecryptionKey == null || masterDecryptionKey.isEmpty()) {
-			throw new IllegalArgumentException("Deezer master key must be set");
-		}
-
-		if (!validateDecryptionKey(masterDecryptionKey)) {
-			log.warn("Deezer master decryption key is possibly invalid, playback may not work!");
-		}
-
-		this.masterDecryptionKey = masterDecryptionKey;
+		this.setMasterDecryptionKey(masterDecryptionKey);
 		this.tokenTracker = new DeezerTokenTracker(this, arl);
 		this.formats = formats != null && formats.length > 0 ? formats : DeezerAudioTrack.TrackFormat.DEFAULT_FORMATS;
 		this.httpInterfaceManager = HttpClientTools.createCookielessThreadLocalManager();
@@ -565,6 +557,18 @@ public class DeezerAudioSourceManager extends ExtendedAudioSourceManager impleme
 
 	public String getMasterDecryptionKey() {
 		return this.masterDecryptionKey;
+	}
+
+	public void setMasterDecryptionKey(String masterDecryptionKey) {
+		if (masterDecryptionKey == null || masterDecryptionKey.isEmpty()) {
+			throw new IllegalArgumentException("Deezer master key must be set");
+		}
+
+		if (!validateDecryptionKey(masterDecryptionKey)) {
+			log.warn("Deezer master decryption key is possibly invalid, playback may not work!");
+		}
+
+		this.masterDecryptionKey = masterDecryptionKey;
 	}
 
 	public DeezerAudioTrack.TrackFormat[] getFormats() {

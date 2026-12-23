@@ -38,8 +38,8 @@ private fun MusicResponsiveListItemRenderer.NavigationEndpoint.toUrl() = when {
 
 class YoutubeSearchManager(
     private val playerManager: () -> AudioPlayerManager,
-    private val region: String,
-    private val language: String
+    @Volatile var region: String,
+    @Volatile var language: String
 ) : AudioSearchManager, AudioLyricsManager {
 
     constructor(

@@ -16,7 +16,8 @@ public class ProxyConfigurationService {
 	private static final Logger log = LoggerFactory.getLogger(ProxyConfigurationService.class);
 
 	public void configure(HttpConfigurable httpConfigurable, HttpProxyConfig proxyConfig) {
-		if (proxyConfig == null || proxyConfig.getUrl() == null) {
+		if (proxyConfig == null || proxyConfig.getUrl() == null || proxyConfig.getUrl().isBlank()) {
+			httpConfigurable.configureBuilder(builder -> builder.setProxy(null).setDefaultCredentialsProvider(null));
 			return;
 		}
 
@@ -28,10 +29,7 @@ public class ProxyConfigurationService {
 		httpConfigurable.configureBuilder(builder -> {
 
 			builder.setProxy(httpHost);
-
-			if (credentialsProvider != null) {
-				builder.setDefaultCredentialsProvider(credentialsProvider);
-			}
+			builder.setDefaultCredentialsProvider(credentialsProvider);
 
 		});
 	}

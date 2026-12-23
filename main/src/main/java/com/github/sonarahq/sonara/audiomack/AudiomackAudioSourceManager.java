@@ -54,9 +54,13 @@ public class AudiomackAudioSourceManager extends ExtendedAudioSourceManager impl
 
 	private final HttpInterfaceManager httpInterfaceManager = HttpClientTools.createCookielessThreadLocalManager();
 	private final SecureRandom random = new SecureRandom();
-	private final AudiomackConfig config;
+	private volatile AudiomackConfig config;
 
 	public AudiomackAudioSourceManager(@NotNull AudiomackConfig config) {
+		this.config = config;
+	}
+
+	public void setConfig(@NotNull AudiomackConfig config) {
 		this.config = config;
 	}
 

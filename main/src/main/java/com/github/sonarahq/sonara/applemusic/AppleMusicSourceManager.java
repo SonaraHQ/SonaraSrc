@@ -53,7 +53,7 @@ public class AppleMusicSourceManager extends MirroringAudioSourceManager impleme
 	public static final Set<AudioSearchResult.Type> SEARCH_TYPES = Set.of(AudioSearchResult.Type.TRACK, AudioSearchResult.Type.ALBUM, AudioSearchResult.Type.PLAYLIST, AudioSearchResult.Type.ARTIST, AudioSearchResult.Type.TEXT);
 	public static final Set<AudioSearchResult.Type> TOP_RESULT_SEARCH_TYPES = Set.of(AudioSearchResult.Type.TRACK, AudioSearchResult.Type.ALBUM, AudioSearchResult.Type.PLAYLIST, AudioSearchResult.Type.ARTIST);
 
-	private final String countryCode;
+	private volatile String countryCode;
 	private int playlistPageLimit;
 	private int albumPageLimit;
 	private final AppleMusicTokenManager tokenManager;
@@ -68,13 +68,17 @@ public class AppleMusicSourceManager extends MirroringAudioSourceManager impleme
 
 	public AppleMusicSourceManager(String mediaAPIToken, String countryCode, Function<Void, AudioPlayerManager> audioPlayerManager, MirroringAudioTrackResolver mirroringAudioTrackResolver) {
 		super(audioPlayerManager, mirroringAudioTrackResolver);
-		this.countryCode = (countryCode == null || countryCode.isEmpty()) ? "US" : countryCode;
+		this.setCountryCode(countryCode);
 
 		try {
 			this.tokenManager = new AppleMusicTokenManager(mediaAPIToken);
 		} catch (IOException e) {
 			throw new RuntimeException("Failed to initialize token manager", e);
 		}
+	}
+
+	public void setCountryCode(String countryCode) {
+		this.countryCode = (countryCode == null || countryCode.isEmpty()) ? "US" : countryCode;
 	}
 
 	public void setPlaylistPageLimit(int playlistPageLimit) {
