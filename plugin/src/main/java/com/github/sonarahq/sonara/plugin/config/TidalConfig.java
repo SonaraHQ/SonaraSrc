@@ -1,12 +1,8 @@
 package com.github.sonarahq.sonara.plugin.config;
 
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-@ConfigurationProperties(prefix = "plugins.sonara.tidal")
-@Component
 public class TidalConfig {
 	private static final String DEFAULT_TOKEN = "i4ZDjcyhed7Mu47q";
 

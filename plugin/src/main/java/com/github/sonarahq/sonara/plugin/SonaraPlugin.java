@@ -38,32 +38,23 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.bind.BindException;
-import org.springframework.boot.context.properties.bind.BindHandler;
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
-import org.springframework.boot.context.properties.bind.PropertySourcesPlaceholdersResolver;
 import org.springframework.boot.context.properties.bind.UnboundConfigurationPropertiesException;
-import org.springframework.boot.context.properties.bind.handler.NoUnboundElementsBindHandler;
-import org.springframework.boot.context.properties.source.ConfigurationPropertySource;
-import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
-import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
-import org.springframework.boot.json.JsonParseException;
-import org.springframework.boot.json.JsonParserFactory;
 import org.springframework.core.env.ConfigurableEnvironment;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 @Service
 @RestController
@@ -71,15 +62,15 @@ public class SonaraPlugin implements AudioPlayerManagerConfiguration, SearchMana
 
 	private static final Logger log = LoggerFactory.getLogger(SonaraPlugin.class);
 
-	private static final String PREFIX = "plugins.sonara.";
+	private static final String CONFIG_PATH = "/v4/sonara/config";
 
 	private volatile SourcesConfig sourcesConfig;
 	private volatile LyricsSourcesConfig lyricsSourcesConfig;
 	private final ProxyConfigurationService proxyConfigurationService;
-	private final ConfigurableEnvironment environment;
-	private final DefaultMirroringAudioTrackResolver mirrorResolver;
-	// Every setting changed since the node started, on top of application.yml
-	private Map<String, Object> overrides = Map.of();
+	private final RuntimeConfig config;
+	// The sources Lavalink knows: the list cannot grow until the next start
+	private SourcesConfig startedSources;
+	private DefaultMirroringAudioTrackResolver mirrorResolver;
 	private AudioPlayerManager manager;
 	private SonaMetaSourceManager sonaMeta;
 	private SpotifySourceManager spotify;
@@ -102,72 +93,65 @@ public class SonaraPlugin implements AudioPlayerManagerConfiguration, SearchMana
 	private LrcLibLyricsManager lrcLib;
 	private GeniusLyricsManager genius;
 
-	public SonaraPlugin(
-		SonaraConfig pluginConfig,
-		SourcesConfig sourcesConfig,
-		LyricsSourcesConfig lyricsSourcesConfig,
-		SpotifyConfig spotifyConfig,
-		AmazonMusicConfig amazonMusicConfig,
-		AppleMusicConfig appleMusicConfig,
-		DeezerConfig deezerConfig,
-		YandexMusicConfig yandexMusicConfig,
-		FloweryTTSConfig floweryTTSConfig,
-		YouTubeConfig youTubeConfig,
-		VkMusicConfig vkMusicConfig,
-		TidalConfig tidalConfig,
-		QobuzConfig qobuzConfig,
-		YtdlpConfig ytdlpConfig,
-		JioSaavnConfig jioSaavnConfig,
-		AudiomackConfig audiomackConfig,
-		GaanaConfig gaanaConfig,
-		SoundCloudConfig soundCloudConfig,
-		PandoraConfig pandoraConfig,
-		SonaMetaConfig sonaMetaConfig,
-		ProxyConfigurationService proxyConfigurationService,
-		ConfigurableEnvironment environment
-	) {
+	public SonaraPlugin(ProxyConfigurationService proxyConfigurationService, ConfigurableEnvironment environment) {
 		log.info("Loading SonaraSrc plugin...");
-		this.sourcesConfig = sourcesConfig;
-		this.lyricsSourcesConfig = lyricsSourcesConfig;
 		this.proxyConfigurationService = proxyConfigurationService;
-		this.environment = environment;
-		this.mirrorResolver = new DefaultMirroringAudioTrackResolver(pluginConfig.getProviders());
+		this.config = new RuntimeConfig(environment);
 
-		if (sonaMetaConfig.getUrl() != null && !sonaMetaConfig.getUrl().isBlank()) {
-			this.sonaMeta = new SonaMetaSourceManager(sonaMetaConfig.getUrl(), sonaMetaConfig.getKey(), sonaMetaConfig.getSources());
-			this.configureSonaMeta(sonaMetaConfig);
-			this.mirrorResolver.setIsrcLookup(this.sonaMeta::isrc);
+		try {
+			this.createSources(this.config.started());
+		} catch (RuntimeException e) {
+			this.createSources(this.config.startWithoutChanges(e));
 		}
+	}
 
+	private void createSources(RuntimeConfig.Settings settings) {
+		var sourcesConfig = settings.read("sources", SourcesConfig.class);
+		var lyricsSourcesConfig = settings.read("lyrics-sources", LyricsSourcesConfig.class);
+		this.sourcesConfig = sourcesConfig;
+		this.startedSources = sourcesConfig;
+		this.lyricsSourcesConfig = lyricsSourcesConfig;
+		this.mirrorResolver = new DefaultMirroringAudioTrackResolver(settings.read("", SonaraConfig.class).getProviders());
+
+		var sonaMetaConfig = settings.read("sonameta", SonaMetaConfig.class);
+		this.sonaMeta = new SonaMetaSourceManager(sonaMetaConfig.getUrl(), sonaMetaConfig.getKey(), sonaMetaConfig.getSources());
+		this.configureSonaMeta(sonaMetaConfig);
+		this.mirrorResolver.setIsrcLookup(this.sonaMeta::isrc);
 		if (sourcesConfig.isSpotify()) {
+			var spotifyConfig = settings.read("spotify", SpotifyConfig.class);
 			this.spotify = new SpotifySourceManager(spotifyConfig.getCountryCode(), unused -> manager, this.mirrorResolver);
 			this.configureSpotify(spotifyConfig);
 		}
 
 		if (sourcesConfig.isAmazonMusic()) {
 			this.amazonMusic = new AmazonMusicSourceManager(unused -> manager, this.mirrorResolver);
-			this.configureAmazonMusic(amazonMusicConfig);
+			this.configureAmazonMusic(settings.read("amazonmusic", AmazonMusicConfig.class));
 		}
 
 		if (sourcesConfig.isAppleMusic()) {
+			var appleMusicConfig = settings.read("applemusic", AppleMusicConfig.class);
 			this.appleMusic = new AppleMusicSourceManager(appleMusicConfig.getMediaAPIToken(), appleMusicConfig.getCountryCode(), unused -> manager, this.mirrorResolver);
 			this.configureAppleMusic(appleMusicConfig);
 		}
 		if (sourcesConfig.isDeezer() || lyricsSourcesConfig.isDeezer()) {
+			var deezerConfig = settings.read("deezer", DeezerConfig.class);
 			this.deezer = new DeezerAudioSourceManager(deezerConfig.getMasterDecryptionKey(), deezerConfig.getArl(), deezerConfig.getFormats());
 		}
 
 		if (sourcesConfig.isYandexMusic() || lyricsSourcesConfig.isYandexMusic()) {
+			var yandexMusicConfig = settings.read("yandexmusic", YandexMusicConfig.class);
 			this.yandexMusic = new YandexMusicSourceManager(yandexMusicConfig.getAccessToken());
 			this.configureYandexMusic(yandexMusicConfig);
 			proxyConfigurationService.configure(this.yandexMusic, yandexMusicConfig.getProxy());
 		}
 
 		if (sourcesConfig.isFloweryTTS()) {
+			var floweryTTSConfig = settings.read("flowerytts", FloweryTTSConfig.class);
 			this.flowerytts = new FloweryTTSSourceManager(floweryTTSConfig.getVoice());
 			this.configureFloweryTTS(floweryTTSConfig);
 		}
 		if (sourcesConfig.isYoutube() || lyricsSourcesConfig.isYoutube()) {
+			var youTubeConfig = settings.read("youtube", YouTubeConfig.class);
 			if (hasNewYoutubeSource()) {
 				log.info("Registering Youtube Source audio source manager...");
 				this.youtube = new YoutubeSearchManager(() -> manager, youTubeConfig.getCountryCode(), youTubeConfig.getLanguage());
@@ -176,11 +160,13 @@ public class SonaraPlugin implements AudioPlayerManagerConfiguration, SearchMana
 			}
 		}
 		if (sourcesConfig.isVkMusic() || lyricsSourcesConfig.isVkMusic()) {
+			var vkMusicConfig = settings.read("vkmusic", VkMusicConfig.class);
 			this.vkMusic = new VkMusicSourceManager(vkMusicConfig.getUserToken());
 			this.configureVkMusic(vkMusicConfig);
 			proxyConfigurationService.configure(this.vkMusic, vkMusicConfig.getProxy());
 		}
 		if (sourcesConfig.isTidal()) {
+			var tidalConfig = settings.read("tidal", TidalConfig.class);
 			this.tidal = new TidalSourceManager(
 				tidalConfig.getCountryCode(),
 				unused -> this.manager,
@@ -192,6 +178,7 @@ public class SonaraPlugin implements AudioPlayerManagerConfiguration, SearchMana
 			this.configureTidal(tidalConfig);
 		}
 		if (sourcesConfig.isQobuz()) {
+			var qobuzConfig = settings.read("qobuz", QobuzConfig.class);
 			this.qobuz = new QobuzAudioSourceManager(
 				unused -> this.manager,
 				this.mirrorResolver,
@@ -201,6 +188,7 @@ public class SonaraPlugin implements AudioPlayerManagerConfiguration, SearchMana
 			);
 		}
 		if (sourcesConfig.isYtdlp()) {
+			var ytdlpConfig = settings.read("ytdlp", YtdlpConfig.class);
 			this.ytdlp = new YtdlpAudioSourceManager(ytdlpConfig.getPath(), ytdlpConfig.getSearchLimit(), ytdlpConfig.getCustomLoadArgs(), ytdlpConfig.getCustomPlaybackArgs());
 		}
 
@@ -213,22 +201,23 @@ public class SonaraPlugin implements AudioPlayerManagerConfiguration, SearchMana
 		}
 
 		if (sourcesConfig.isJiosaavn()) {
+			var jioSaavnConfig = settings.read("jiosaavn", JioSaavnConfig.class);
 			this.jioSaavn = new JioSaavnAudioSourceManager(jioSaavnConfig.buildConfig());
 
 			proxyConfigurationService.configure(this.jioSaavn, jioSaavnConfig.getProxy());
 		}
 
 		if (sourcesConfig.isAudiomack()) {
-			this.audiomack = new AudiomackAudioSourceManager(audiomackConfig.buildConfig());
+			this.audiomack = new AudiomackAudioSourceManager(settings.read("audiomack", AudiomackConfig.class).buildConfig());
 		}
 
 		if (sourcesConfig.isGaana()) {
-			this.gaana = new GaanaAudioSourceManager(gaanaConfig.getApiUrl());
+			this.gaana = new GaanaAudioSourceManager(settings.read("gaana", GaanaConfig.class).getApiUrl());
 		}
 
 		if (sourcesConfig.isSoundcloud()) {
 			this.soundcloud = new SoundCloudAudioSourceManager(
-				soundCloudConfig.buildConfig(),
+				settings.read("soundcloud", SoundCloudConfig.class).buildConfig(),
 				unused -> this.manager,
 				this.mirrorResolver
 			);
@@ -238,7 +227,7 @@ public class SonaraPlugin implements AudioPlayerManagerConfiguration, SearchMana
 
 		if (sourcesConfig.isPandora()) {
 			this.pandora = new PandoraSourceManager(unused -> this.manager, this.mirrorResolver);
-			this.configurePandora(pandoraConfig);
+			this.configurePandora(settings.read("pandora", PandoraConfig.class));
 		}
 
 	}
@@ -256,11 +245,10 @@ public class SonaraPlugin implements AudioPlayerManagerConfiguration, SearchMana
 	@Override
 	public AudioPlayerManager configure(@NotNull AudioPlayerManager manager) {
 		this.manager = manager;
-		// First, so it sees the identifiers before the native sources, which take whatever it returns null for
-		if (this.sonaMeta != null) {
-			log.info("Registering SonaMeta audio source manager...");
-			manager.registerSourceManager(this.sonaMeta);
-		}
+		// First, so it sees the identifiers before the native sources, which take whatever it returns null for.
+		// Without a url it does that for everything, and a url can be added while the node runs.
+		log.info("Registering SonaMeta audio source manager...");
+		manager.registerSourceManager(this.sonaMeta);
 		registerAudioSource(manager, "Spotify", this.spotify, SourcesConfig::isSpotify);
 		registerAudioSource(manager, "Amazon Music", this.amazonMusic, SourcesConfig::isAmazonMusic);
 		registerAudioSource(manager, "Apple Music", this.appleMusic, SourcesConfig::isAppleMusic);
@@ -311,130 +299,102 @@ public class SonaraPlugin implements AudioPlayerManagerConfiguration, SearchMana
 		return manager;
 	}
 
-	// Takes the settings of application.yml, under the same names. They last until the node restarts.
-	@PatchMapping("/v4/sonara/config")
-	public synchronized void updateConfig(@RequestBody String body) {
-		var patch = new LinkedHashMap<String, Object>();
-		try {
-			flatten("", JsonParserFactory.getJsonParser().parseMap(body), patch);
-		} catch (JsonParseException e) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The body is not a JSON object");
-		}
+	@GetMapping(value = CONFIG_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+	public synchronized String getConfig() {
+		return this.config.describe();
+	}
 
-		var sections = patch.keySet().stream().map(SonaraPlugin::section).distinct().toList();
-		var updated = new LinkedHashMap<>(this.overrides);
-		updated.putAll(patch);
+	// Takes the settings of application.yml, under the same names
+	@PatchMapping(value = CONFIG_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+	public synchronized String updateConfig(@RequestBody String body) {
+		this.apply(this.config.merge(body));
+		return this.config.describe();
+	}
+
+	// Back to application.yml
+	@DeleteMapping(value = CONFIG_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+	public synchronized String resetConfig() {
+		this.apply(Map.of());
+		return this.config.describe();
+	}
+
+	private void apply(Map<String, Object> updated) {
+		var previous = this.config.changed();
+		var names = Stream.concat(previous.keySet().stream(), updated.keySet().stream())
+			.distinct()
+			.filter(name -> !Objects.equals(previous.get(name), updated.get(name)))
+			.toList();
+		var sections = names.stream().map(RuntimeConfig::section).distinct().toList();
 
 		// Everything is read before anything changes, so a wrong name or value changes nothing
 		var changes = this.changes(sections, updated);
 		try {
 			changes.forEach(Runnable::run);
 		} catch (RuntimeException e) {
-			this.changes(sections, this.overrides).forEach(Runnable::run);
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nothing was changed: " + e.getMessage());
+			this.changes(sections, previous).forEach(Runnable::run);
+			throw RuntimeConfig.refused("Nothing was changed: " + e.getMessage());
 		}
 
-		this.overrides = updated;
-		log.info("SonaraSrc runtime config patch applied: {}", patch.keySet());
+		this.config.keep(updated);
+		log.info("SonaraSrc runtime config changed: {}", names);
 	}
 
-	// Null values are ignored. Names lose their case and dashes, so "clientId" and "client-id" are one setting.
-	private static void flatten(String parent, Map<?, ?> values, Map<String, Object> flat) {
-		values.forEach((key, value) -> {
-			var name = parent + key.toString().replace("-", "").toLowerCase(Locale.ROOT);
-			if (value instanceof Map<?, ?> nested) {
-				flatten(name + ".", nested, flat);
-			} else if (value != null) {
-				flat.put(name, value);
-			}
-		});
-	}
-
-	// A proxy is a section of its own: setting it again closes the connections of its source
-	private static String section(String name) {
-		var proxy = name.indexOf(".proxy.");
-		return proxy > 0 ? name.substring(0, proxy + ".proxy".length()) : name.split("\\.", 2)[0];
-	}
-
-	private List<Runnable> changes(List<String> sections, Map<String, Object> overrides) {
-		var prefixed = new LinkedHashMap<String, Object>();
-		overrides.forEach((name, value) -> prefixed.put(PREFIX + name, value));
-
-		var patched = new MapConfigurationPropertySource(prefixed);
-		var sources = new ArrayList<ConfigurationPropertySource>();
-		sources.add(patched);
-		ConfigurationPropertySources.get(this.environment).forEach(sources::add);
-
-		var binder = new Binder(sources, new PropertySourcesPlaceholdersResolver(this.environment));
-		var onlyKnownNames = new NoUnboundElementsBindHandler(BindHandler.DEFAULT, source -> source == patched);
-		var startup = Binder.get(this.environment);
+	private List<Runnable> changes(List<String> sections, Map<String, Object> changed) {
+		var settings = this.config.with(changed);
 		try {
-			var changes = sections.stream().map(section -> this.change(section, binder, onlyKnownNames)).toList();
-			for (var name : overrides.keySet()) {
-				// A source that was off at startup was never registered, and Lavalink reads its list of sources only once
-				if (List.of("sources", "lyricssources").contains(section(name)) && isOn(binder, name) && !isOn(startup, name)) {
-					throw new ResponseStatusException(HttpStatus.BAD_REQUEST, name + " was off when the node started, turning it on needs a restart");
-				}
-			}
-			return changes;
+			return sections.stream().map(section -> this.change(section, settings)).toList();
 		} catch (BindException e) {
 			if (e.getCause() instanceof UnboundConfigurationPropertiesException unbound) {
-				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown settings: " + unbound.getUnboundProperties().stream().map(property -> property.getName().toString()).toList());
+				throw RuntimeConfig.refused("Unknown settings: " + unbound.getUnboundProperties().stream().map(property -> property.getName().toString()).toList());
 			}
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Wrong value for " + e.getName());
+			throw RuntimeConfig.refused("Wrong value for " + e.getName());
 		}
 	}
 
-	private static boolean isOn(Binder binder, String name) {
-		return binder.bind(PREFIX + name, Boolean.class).orElse(false);
-	}
-
-	private Runnable change(String section, Binder binder, BindHandler handler) {
+	private Runnable change(String section, RuntimeConfig.Settings settings) {
 		return switch (section) {
-			case "providers" -> change(section, String[].class, this.mirrorResolver, this.mirrorResolver::setProviders, binder, handler);
-			case "sonameta" -> change(section, SonaMetaConfig.class, this.sonaMeta, this::configureSonaMeta, binder, handler);
-			case "spotify" -> change(section, SpotifyConfig.class, this.spotify, this::configureSpotify, binder, handler);
-			case "amazonmusic" -> change(section, AmazonMusicConfig.class, this.amazonMusic, this::configureAmazonMusic, binder, handler);
-			case "applemusic" -> change(section, AppleMusicConfig.class, this.appleMusic, this::configureAppleMusic, binder, handler);
-			case "deezer" -> change(section, DeezerConfig.class, this.deezer, this::configureDeezer, binder, handler);
-			case "yandexmusic" -> change(section, YandexMusicConfig.class, this.yandexMusic, this::configureYandexMusic, binder, handler);
-			case "yandexmusic.proxy" -> change(section, HttpProxyConfig.class, this.yandexMusic, proxy -> this.proxyConfigurationService.configure(this.yandexMusic, proxy), binder, handler);
-			case "flowerytts" -> change(section, FloweryTTSConfig.class, this.flowerytts, this::configureFloweryTTS, binder, handler);
-			case "youtube" -> change(section, YouTubeConfig.class, this.youtube, this::configureYouTube, binder, handler);
-			case "vkmusic" -> change(section, VkMusicConfig.class, this.vkMusic, this::configureVkMusic, binder, handler);
-			case "vkmusic.proxy" -> change(section, HttpProxyConfig.class, this.vkMusic, proxy -> this.proxyConfigurationService.configure(this.vkMusic, proxy), binder, handler);
-			case "tidal" -> change(section, TidalConfig.class, this.tidal, this::configureTidal, binder, handler);
-			case "qobuz" -> change(section, QobuzConfig.class, this.qobuz, this::configureQobuz, binder, handler);
-			case "ytdlp" -> change(section, YtdlpConfig.class, this.ytdlp, this::configureYtdlp, binder, handler);
-			case "jiosaavn" -> change(section, JioSaavnConfig.class, this.jioSaavn, config -> this.jioSaavn.setConfig(config.buildConfig()), binder, handler);
-			case "jiosaavn.proxy" -> change(section, HttpProxyConfig.class, this.jioSaavn, proxy -> this.proxyConfigurationService.configure(this.jioSaavn, proxy), binder, handler);
-			case "audiomack" -> change(section, AudiomackConfig.class, this.audiomack, config -> this.audiomack.setConfig(config.buildConfig()), binder, handler);
-			case "gaana" -> change(section, GaanaConfig.class, this.gaana, config -> this.gaana.setApiBase(config.getApiUrl()), binder, handler);
-			case "soundcloud" -> change(section, SoundCloudConfig.class, this.soundcloud, config -> this.soundcloud.setConfig(config.buildConfig()), binder, handler);
-			case "pandora" -> change(section, PandoraConfig.class, this.pandora, this::configurePandora, binder, handler);
+			case "providers" -> change(section, String[].class, this.mirrorResolver, this.mirrorResolver::setProviders, settings);
+			case "sonameta" -> change(section, SonaMetaConfig.class, this.sonaMeta, this::configureSonaMeta, settings);
+			case "spotify" -> change(section, SpotifyConfig.class, this.spotify, this::configureSpotify, settings);
+			case "amazonmusic" -> change(section, AmazonMusicConfig.class, this.amazonMusic, this::configureAmazonMusic, settings);
+			case "applemusic" -> change(section, AppleMusicConfig.class, this.appleMusic, this::configureAppleMusic, settings);
+			case "deezer" -> change(section, DeezerConfig.class, this.deezer, this::configureDeezer, settings);
+			case "yandexmusic" -> change(section, YandexMusicConfig.class, this.yandexMusic, this::configureYandexMusic, settings);
+			case "yandexmusic.proxy" -> change(section, HttpProxyConfig.class, this.yandexMusic, proxy -> this.proxyConfigurationService.configure(this.yandexMusic, proxy), settings);
+			case "flowerytts" -> change(section, FloweryTTSConfig.class, this.flowerytts, this::configureFloweryTTS, settings);
+			case "youtube" -> change(section, YouTubeConfig.class, this.youtube, this::configureYouTube, settings);
+			case "vkmusic" -> change(section, VkMusicConfig.class, this.vkMusic, this::configureVkMusic, settings);
+			case "vkmusic.proxy" -> change(section, HttpProxyConfig.class, this.vkMusic, proxy -> this.proxyConfigurationService.configure(this.vkMusic, proxy), settings);
+			case "tidal" -> change(section, TidalConfig.class, this.tidal, this::configureTidal, settings);
+			case "qobuz" -> change(section, QobuzConfig.class, this.qobuz, this::configureQobuz, settings);
+			case "ytdlp" -> change(section, YtdlpConfig.class, this.ytdlp, this::configureYtdlp, settings);
+			case "jiosaavn" -> change(section, JioSaavnConfig.class, this.jioSaavn, config -> this.jioSaavn.setConfig(config.buildConfig()), settings);
+			case "jiosaavn.proxy" -> change(section, HttpProxyConfig.class, this.jioSaavn, proxy -> this.proxyConfigurationService.configure(this.jioSaavn, proxy), settings);
+			case "audiomack" -> change(section, AudiomackConfig.class, this.audiomack, config -> this.audiomack.setConfig(config.buildConfig()), settings);
+			case "gaana" -> change(section, GaanaConfig.class, this.gaana, config -> this.gaana.setApiBase(config.getApiUrl()), settings);
+			case "soundcloud" -> change(section, SoundCloudConfig.class, this.soundcloud, config -> this.soundcloud.setConfig(config.buildConfig()), settings);
+			case "pandora" -> change(section, PandoraConfig.class, this.pandora, this::configurePandora, settings);
 			case "sources" -> {
-				var config = binder.bindOrCreate(PREFIX + section, Bindable.of(SourcesConfig.class), handler);
-				var sonaMetaConfig = binder.bindOrCreate(PREFIX + "sonameta", SonaMetaConfig.class);
+				var config = settings.check(section, SourcesConfig.class);
+				var sonaMetaConfig = settings.read("sonameta", SonaMetaConfig.class);
 				yield () -> {
 					this.sourcesConfig = config;
-					if (this.sonaMeta != null) {
-						this.configureSonaMeta(sonaMetaConfig);
-					}
+					this.configureSonaMeta(sonaMetaConfig);
 				};
 			}
 			case "lyricssources" -> {
-				var config = binder.bindOrCreate(PREFIX + section, Bindable.of(LyricsSourcesConfig.class), handler);
+				var config = settings.check(section, LyricsSourcesConfig.class);
 				yield () -> this.lyricsSourcesConfig = config;
 			}
-			default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown setting: " + section);
+			default -> throw RuntimeConfig.refused("Unknown setting: " + section);
 		};
 	}
 
-	private static <T> Runnable change(String section, Class<T> type, @Nullable Object source, Consumer<T> configure, Binder binder, BindHandler handler) {
+	private static <T> Runnable change(String section, Class<T> type, @Nullable Object source, Consumer<T> configure, RuntimeConfig.Settings settings) {
+		var config = settings.check(section, type);
 		if (source == null) {
-			return () -> log.warn("Ignoring the runtime config of {}: this source was off when the node started.", section);
+			return () -> log.info("{} is off, its settings are kept for the next start of the node.", section);
 		}
-		var config = binder.bindOrCreate(PREFIX + section, Bindable.of(type), handler);
 		return () -> configure.accept(config);
 	}
 
@@ -447,9 +407,9 @@ public class SonaraPlugin implements AudioPlayerManagerConfiguration, SearchMana
 	// SonaMeta answers before the native sources, so it must leave out the ones that are off
 	private boolean isLoadedByThisNode(String source) {
 		return switch (source.toLowerCase(Locale.ROOT)) {
-			case "spotify" -> this.sourcesConfig.isSpotify();
-			case "deezer" -> this.sourcesConfig.isDeezer();
-			case "applemusic" -> this.sourcesConfig.isAppleMusic();
+			case "spotify" -> this.sourcesConfig.isSpotify() && this.startedSources.isSpotify();
+			case "deezer" -> this.sourcesConfig.isDeezer() && this.startedSources.isDeezer();
+			case "applemusic" -> this.sourcesConfig.isAppleMusic() && this.startedSources.isAppleMusic();
 			default -> false;
 		};
 	}

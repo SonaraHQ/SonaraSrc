@@ -1,5 +1,7 @@
 plugins:
   sonara:
+    # Optional. Where the settings changed through /v4/sonara/config are kept. They win over this file.
+    # savedConfig: "./sonara-config.json"
     providers:
       - dzisrc:%ISRC%
       - dzsearch:%QUERY%

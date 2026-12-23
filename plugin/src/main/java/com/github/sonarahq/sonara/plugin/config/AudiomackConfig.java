@@ -1,11 +1,7 @@
 package com.github.sonarahq.sonara.plugin.config;
 
 import com.github.sonarahq.sonara.audiomack.AudiomackAudioSourceManager;
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.stereotype.Component;
 
-@ConfigurationProperties(prefix = "plugins.sonara.audiomack")
-@Component
 public class AudiomackConfig {
 	private int searchLimit = 10;
 	private int artistTrackLimit = 25;

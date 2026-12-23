@@ -1,10 +1,6 @@
 package com.github.sonarahq.sonara.plugin.config;
 
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.stereotype.Component;
 
-@ConfigurationProperties(prefix = "plugins.sonara.amazonmusic")
-@Component
 public class AmazonMusicConfig {
 
 	private int searchLimit = 10;

@@ -232,7 +232,7 @@ SoundCloud fallback notes:
 
 ## Changing the config at runtime
 
-`PATCH /v4/sonara/config` changes the settings of a running node, without cutting the players. It takes the settings of `application.yml`, under the same names:
+`/v4/sonara/config` reads and changes the settings of a running node, without cutting the players. `PATCH` takes the settings of `application.yml`, under the same names:
 
 ```sh
 curl -X PATCH http://localhost:2333/v4/sonara/config \
@@ -240,14 +240,16 @@ curl -X PATCH http://localhost:2333/v4/sonara/config \
   -d '{ "sonameta": { "key": "new-key" }, "deezer": { "arl": "new-arl" } }'
 ```
 
-- **What changes:** every setting under `plugins.sonara`, with the exceptions below.
+- **What changes:** every setting under `plugins.sonara`, with the exceptions below. A setting you leave out or set to `null` keeps its value, and changing a list replaces the whole list.
+- **After a restart:** the changes are kept in `sonara-config.json`, next to `application.yml`, and they win over it. `savedConfig` moves that file, which you need in Docker to keep it in a volume. `DELETE /v4/sonara/config` forgets them all and goes back to `application.yml`. The file holds your keys, so keep it as private as `application.yml`.
+- **Reading:** `GET /v4/sonara/config` answers every setting, except the secrets (keys, tokens, passwords, addresses with a login): `secrets` only says whether each one is filled. `changed` lists the settings that no longer come from `application.yml`, and `restart` the ones waiting for the next start. `PATCH` and `DELETE` answer the same.
 - **Turning a source off:** `{ "sources": { "deezer": false } }` stops its searches and links, SonaMeta included. The tracks already in a queue keep playing, and `true` turns it on again. `lyrics-sources` works the same way. `/v4/info` keeps listing the source.
 - **Before turning off a source named in `providers`:** Spotify and Apple Music tracks get their audio from it. With `dzisrc:` as the only provider, turning Deezer off leaves them silent.
-- **What needs a restart:** turning on a source that was off when the node started (answers 400), and adding SonaMeta to a node that started without its `url` (ignored, with a warning in the log). Lavalink lists its sources only once.
-- **What cannot be emptied:** an empty Apple Music `mediaAPIToken`, an empty Qobuz `appId` or `appSecret`, empty yt-dlp arguments and a load limit of `0` leave the current value in place.
-- **What stays:** a setting you leave out or set to `null` keeps its value. Changing a list replaces the whole list.
-- **On error:** an unknown name or a wrong value answers 400 and changes nothing. Settings of a source that is off are ignored, with a warning in the log.
-- **Until the restart:** nothing is written to `application.yml`. Change it there too, or the old value comes back when the node restarts.
+- **What waits for a restart:** turning on a source that was off when the node started, because Lavalink lists its sources only once. If the node cannot start with the changes, for example because a token is missing, it starts with `application.yml` alone and says why in the log.
+- **A new address forgets its credentials:** changing `sonameta.url`, `spotify.resolvePlaylistUrl` or the `url` of a `proxy` empties the key, the Spotify credentials or the login that would be sent there, unless the same request gives them. Otherwise, anyone with the password of the node could have them sent to their own server.
+- **Only in `application.yml`:** `ytdlp.path`, `ytdlp.customLoadArgs`, `ytdlp.customPlaybackArgs` and `soundcloud.ffmpegPath`, because the node runs them. `${...}` is refused too: it would read another setting.
+- **What cannot be emptied:** an empty Apple Music `mediaAPIToken`, an empty Qobuz `appId` or `appSecret` and a load limit of `0` leave the current value in place.
+- **On error:** an unknown name or a wrong value answers 400 and changes nothing.
 - **Proxies:** changing a `proxy` reopens the connections of its source, which can interrupt what it is playing.
 - **Secrets in the log:** Lavalink logs the body of each request when `logging.request.includePayload` is `true`. Turn it off to keep your keys out of the log.
 

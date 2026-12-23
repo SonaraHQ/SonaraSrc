@@ -38,7 +38,7 @@ public class ProxyConfigurationService {
 		String username = proxyConfig.getUsername();
 		String password = proxyConfig.getPassword();
 
-		if (username == null || password == null) {
+		if (username == null || username.isBlank() || password == null) {
 			return null;
 		}
 

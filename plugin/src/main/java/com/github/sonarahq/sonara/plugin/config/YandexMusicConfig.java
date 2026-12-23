@@ -1,11 +1,7 @@
 package com.github.sonarahq.sonara.plugin.config;
 
 import org.jetbrains.annotations.Nullable;
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.stereotype.Component;
 
-@ConfigurationProperties(prefix = "plugins.sonara.yandexmusic")
-@Component
 public class YandexMusicConfig {
 
 	@Nullable
