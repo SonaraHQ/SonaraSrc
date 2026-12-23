@@ -71,7 +71,7 @@ public class SpotifySourceManager extends MirroringAudioSourceManager
     public static final String API_BASE = "https://api.spotify.com/v1/";
     public static final String CLIENT_API_BASE = "https://spclient.wg.spotify.com/";
     public static final String ACCOUNTS_TOKEN_URL = "https://accounts.spotify.com/api/token";
-    public static final String SHARE_URL = "https://spotify.link/";
+    public static final Pattern SHARE_URL_PATTERN = Pattern.compile("https?://(open\\.spotify\\.com/s|spotify\\.link)/[a-zA-Z0-9-_]+");
     public static final int PLAYLIST_MAX_PAGE_ITEMS = 100;
     public static final int ALBUM_MAX_PAGE_ITEMS = 50;
     // The Web API's GET /tracks accepts at most 50 ids
@@ -262,6 +262,11 @@ public class SpotifySourceManager extends MirroringAudioSourceManager
                 return this.getRecommendations(identifier.substring(RECOMMENDATIONS_PREFIX.length()), preview);
             }
 
+            var shareMatcher = SHARE_URL_PATTERN.matcher(identifier);
+            if (shareMatcher.lookingAt()) {
+                return this.getSharedLink(shareMatcher.group(), preview);
+            }
+
             var matcher = URL_PATTERN.matcher(identifier);
             if (!matcher.find()) {
                 return null;
@@ -283,6 +288,18 @@ public class SpotifySourceManager extends MirroringAudioSourceManager
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    // The link found goes back to the player manager, so SonaMeta can answer it like any other
+    private AudioItem getSharedLink(String url, boolean preview) throws IOException {
+        var location = this.getRedirect(url);
+        var matcher = URL_PATTERN.matcher(location == null ? "" : location);
+        if (!matcher.find()) {
+            return AudioReference.NO_TRACK;
+        }
+
+        return new AudioReference((preview ? PREVIEW_PREFIX : "")
+                + "https://open.spotify.com/" + matcher.group("type") + "/" + matcher.group("identifier"), null);
     }
 
     public AudioItem getSearch(String query, boolean preview) throws IOException {
@@ -855,6 +872,24 @@ public class SpotifySourceManager extends MirroringAudioSourceManager
     private JsonBrowser fetchJson(HttpUriRequest request) throws IOException {
         try (var httpInterface = this.httpInterfaceManager.getInterface()) {
             return SonaraTools.fetchResponseAsJson(httpInterface, request);
+        }
+    }
+
+    // Spotify redirects Java's own user agent straight to the link. Browsers get a page that needs JavaScript,
+    // and the default one of this client gets the whole page of the playlist or track.
+    @Nullable
+    String getRedirect(String url) throws IOException {
+        var request = new HttpGet(url);
+        request.setHeader("User-Agent", "Java-http-client/17");
+        request.setConfig(RequestConfig.custom()
+                .setRedirectsEnabled(false)
+                .setConnectTimeout(10000)
+                .setConnectionRequestTimeout(10000)
+                .setSocketTimeout(15000)
+                .build());
+
+        try (var httpInterface = this.httpInterfaceManager.getInterface(); var response = httpInterface.execute(request)) {
+            return HttpClientTools.getRedirectLocation(url, response);
         }
     }
 

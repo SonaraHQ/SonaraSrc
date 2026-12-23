@@ -271,4 +271,5 @@ Changes in SonaraSrc compared to PulseLink:
 - New lyrics sources: Genius (`lyrics-sources.genius`) and Spotify through Sonara-API (`lyrics-sources.spotify`).
 - Deezer lyrics work again: the request now sends the session cookies its token belongs to, instead of failing with "Invalid CSRF token".
 - LRCLIB synced lyrics without a space after the timestamp no longer fail the whole lyrics request.
+- Spotify short links load too: `https://open.spotify.com/s/...` and `https://spotify.link/...`.
 - Bundles [SonaLyrics](https://github.com/SonaraHQ/SonaLyrics), our LavaLyrics fork, where one failing lyrics source no longer fails the whole lookup.
