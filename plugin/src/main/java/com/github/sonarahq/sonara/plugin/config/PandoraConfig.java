@@ -1,6 +1,10 @@
 package com.github.sonarahq.sonara.plugin.config;
 
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.stereotype.Component;
 
+@ConfigurationProperties(prefix = "plugins.sonara.pandora")
+@Component
 public class PandoraConfig {
 	private static final String DEFAULT_REMOTE_TOKEN_URL = "https://get.1lucas1apk.fun/pandora/gettoken";
 

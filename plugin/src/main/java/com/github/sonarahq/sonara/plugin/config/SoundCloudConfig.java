@@ -2,7 +2,11 @@ package com.github.sonarahq.sonara.plugin.config;
 
 import com.github.sonarahq.sonara.soundcloud.SoundCloudAudioSourceManager;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.stereotype.Component;
 
+@ConfigurationProperties(prefix = "plugins.sonara.soundcloud")
+@Component
 public class SoundCloudConfig {
 
 	private int searchLimit = 10;

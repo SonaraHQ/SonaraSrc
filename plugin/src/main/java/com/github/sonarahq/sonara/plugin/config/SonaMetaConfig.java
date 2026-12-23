@@ -1,8 +1,12 @@
 package com.github.sonarahq.sonara.plugin.config;
 
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.stereotype.Component;
 
 import java.util.List;
 
+@ConfigurationProperties(prefix = "plugins.sonara.sonameta")
+@Component
 public class SonaMetaConfig {
 
 	private String url;

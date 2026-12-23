@@ -1,7 +1,11 @@
 package com.github.sonarahq.sonara.plugin.config;
 
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.stereotype.Component;
 
 
+@ConfigurationProperties(prefix = "plugins.sonara.sources")
+@Component
 public class SourcesConfig {
 
 	private boolean spotify = false;

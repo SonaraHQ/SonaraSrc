@@ -1,7 +1,11 @@
 package com.github.sonarahq.sonara.plugin.config;
 
 import com.github.sonarahq.sonara.deezer.DeezerAudioTrack;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.stereotype.Component;
 
+@ConfigurationProperties(prefix = "plugins.sonara.deezer")
+@Component
 public class DeezerConfig {
 
 	private String masterDecryptionKey;

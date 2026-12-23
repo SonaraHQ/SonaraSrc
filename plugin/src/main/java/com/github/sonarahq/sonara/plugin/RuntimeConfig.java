@@ -6,11 +6,8 @@ import kotlinx.serialization.json.JsonElement;
 import kotlinx.serialization.json.JsonElementKt;
 import kotlinx.serialization.json.JsonObject;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.BeanWrapperImpl;
-import org.springframework.boot.context.properties.bind.BindException;
 import org.springframework.boot.context.properties.bind.BindHandler;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
@@ -25,10 +22,6 @@ import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -40,13 +33,10 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * The settings of application.yml, and on top of them the ones changed on the running node. Those are kept in a file of
- * their own, so application.yml is never rewritten.
+ * The settings of application.yml, and on top of them the ones changed on the running node, until it stops.
  * Names are flat, in lower case and without dashes: "clientId" and "client-id" of spotify are both "spotify.clientid".
  */
 final class RuntimeConfig {
-
-	private static final Logger log = LoggerFactory.getLogger(RuntimeConfig.class);
 
 	private static final String PREFIX = "plugins.sonara.";
 
@@ -101,69 +91,12 @@ final class RuntimeConfig {
 	);
 
 	private final ConfigurableEnvironment environment;
-	private final Path file;
-	private Map<String, Object> changed;
-	private Settings started;
-	private boolean ignoredAtStart;
-	private boolean saved = true;
+	private final Settings startup;
+	private Map<String, Object> changed = Map.of();
 
 	RuntimeConfig(ConfigurableEnvironment environment) {
 		this.environment = environment;
-		this.file = Path.of(Binder.get(environment).bind(PREFIX + "saved-config", String.class).orElse("sonara-config.json"));
-		this.changed = this.load();
-		this.started = this.with(this.changed);
-		if (!this.changed.isEmpty()) {
-			log.info("{} replaces these settings of application.yml: {}", this.file, this.changed.keySet());
-		}
-	}
-
-	private Map<String, Object> load() {
-		var loaded = new LinkedHashMap<String, Object>();
-		if (Files.exists(this.file)) {
-			try {
-				parse(Files.readString(this.file), loaded);
-			} catch (IOException | JsonParseException e) {
-				log.error("Could not read {}, only application.yml is used", this.file, e);
-			}
-		}
-		loaded.entrySet().removeIf(setting -> !this.isReadable(setting.getKey(), setting.getValue()));
-		return loaded;
-	}
-
-	// The file can come from another version of the plugin, or have been edited by hand
-	private boolean isReadable(String name, Object value) {
-		var section = name.split("\\.", 2)[0];
-		var type = section.equals("providers") ? String[].class : SECTIONS.stream()
-			.filter(known -> normalize(known.getKey()).equals(section))
-			.findFirst()
-			.map(Map.Entry::getValue)
-			.orElse(null);
-		try {
-			if (type != null) {
-				this.with(Map.of(name, value)).check(section, type);
-				return true;
-			}
-		} catch (BindException e) {
-			log.debug("Could not read {}", name, e);
-		}
-		log.error("Ignoring {} of {}: this version of SonaraSrc does not have this setting, or cannot read its value", name, this.file);
-		return false;
-	}
-
-	/** What the node starts with */
-	Settings started() {
-		return this.started;
-	}
-
-	/** For saved settings the node cannot start with, for example a source without its token. They stay in the file. */
-	Settings startWithoutChanges(RuntimeException reason) {
-		if (this.changed.isEmpty()) {
-			throw reason;
-		}
-		log.error("SonaraSrc cannot start with the settings of {}, so it starts with application.yml only. Correct them, or delete the file.", this.file, reason);
-		this.ignoredAtStart = true;
-		this.started = this.with(Map.of());
-		return this.started;
+		this.startup = this.with(Map.of());
 	}
 
 	Map<String, Object> changed() {
@@ -174,7 +107,12 @@ final class RuntimeConfig {
 	Map<String, Object> merge(String body) {
 		var patch = new LinkedHashMap<String, Object>();
 		try {
-			parse(body, patch);
+			var values = JsonParserFactory.getJsonParser().parseMap(body);
+			// "null" is valid JSON
+			if (values == null) {
+				throw new JsonParseException();
+			}
+			flatten("", values, patch);
 		} catch (JsonParseException e) {
 			throw refused("The body is not a JSON object");
 		}
@@ -207,26 +145,17 @@ final class RuntimeConfig {
 		return merged;
 	}
 
+	/** Lavalink lists its sources once, when it starts, so one that was off cannot be turned on */
+	void refuseNewSources(Map<String, Object> changed, Settings settings) {
+		for (var name : changed.keySet()) {
+			if (this.wasOff(name) && settings.isOn(name)) {
+				throw refused(name + " was off when the node started, turn it on in application.yml and restart");
+			}
+		}
+	}
+
 	void keep(Map<String, Object> changed) {
 		this.changed = changed;
-		try {
-			if (changed.isEmpty()) {
-				Files.deleteIfExists(this.file);
-			} else {
-				// Written next to the file then moved over it, so a crash never leaves half a file. Only its owner can read it.
-				var written = Files.createTempFile(this.file.toAbsolutePath().getParent(), "sonara-config", ".tmp");
-				try {
-					Files.writeString(written, toJson(changed).toString());
-					Files.move(written, this.file, StandardCopyOption.REPLACE_EXISTING);
-				} finally {
-					Files.deleteIfExists(written);
-				}
-			}
-			this.saved = true;
-		} catch (IOException e) {
-			this.saved = false;
-			log.warn("Could not write {}, the changed settings last until the node restarts", this.file, e);
-		}
 	}
 
 	/** Every setting with its value, except the secrets: they only say whether they are filled */
@@ -239,21 +168,16 @@ final class RuntimeConfig {
 
 		var names = new ArrayList<>(settings.keySet());
 		names.addAll(secrets.keySet());
-		var changedNames = names.stream().filter(name -> this.changed.containsKey(normalize(name))).toList();
-
 		return toJson(Map.of(
 			"settings", settings,
 			"secrets", secrets,
-			"fileOnly", names.stream().filter(name -> FILE_ONLY.contains(normalize(name))).toList(),
-			"changed", changedNames,
-			"restart", changedNames.stream().filter(name -> this.ignoredAtStart || this.waitsForRestart(normalize(name), current)).toList(),
-			"saved", this.saved
+			"fileOnly", names.stream().filter(name -> FILE_ONLY.contains(normalize(name)) || this.wasOff(normalize(name))).toList(),
+			"changed", names.stream().filter(name -> this.changed.containsKey(normalize(name))).toList()
 		)).toString();
 	}
 
-	// Lavalink lists its sources once, when it starts
-	private boolean waitsForRestart(String name, Settings current) {
-		return (name.startsWith("sources.") || name.startsWith("lyricssources.")) && current.isOn(name) && !this.started.isOn(name);
+	private boolean wasOff(String name) {
+		return (name.startsWith("sources.") || name.startsWith("lyricssources.")) && !this.startup.isOn(name);
 	}
 
 	private static void describe(String parent, BeanWrapperImpl config, Map<String, Object> settings, Map<String, Object> secrets) {
@@ -307,6 +231,10 @@ final class RuntimeConfig {
 			return this.binder.bindOrCreate(name(section), Bindable.of(type), this.onlyKnownNames);
 		}
 
+		String[] providers() {
+			return this.binder.bind(name("providers"), Bindable.of(String[].class), this.onlyKnownNames).orElseGet(() -> new SonaraConfig().getProviders());
+		}
+
 		boolean isOn(String name) {
 			return this.binder.bind(name(name), Boolean.class).orElse(false);
 		}
@@ -328,15 +256,6 @@ final class RuntimeConfig {
 
 	static ResponseStatusException refused(String reason) {
 		return new ResponseStatusException(HttpStatus.BAD_REQUEST, reason);
-	}
-
-	private static void parse(String json, Map<String, Object> flat) {
-		var values = JsonParserFactory.getJsonParser().parseMap(json);
-		// "null" is valid JSON
-		if (values == null) {
-			throw new JsonParseException();
-		}
-		flatten("", values, flat);
 	}
 
 	// Null values are ignored

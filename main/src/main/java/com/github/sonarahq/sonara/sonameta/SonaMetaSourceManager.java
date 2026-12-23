@@ -53,28 +53,21 @@ public class SonaMetaSourceManager implements AudioSourceManager, HttpConfigurab
 
 	private final HttpInterfaceManager httpInterfaceManager = HttpClientTools.createDefaultThreadLocalManager();
 	@Nullable
-	private volatile String url;
-	@Nullable
-	private volatile String key;
+	private volatile Server server;
 	private volatile List<String> prefixes;
 
 	public SonaMetaSourceManager(@Nullable String url, @Nullable String key, List<String> sources) {
-		this.setUrl(url);
-		this.setKey(key);
+		this.setServer(url, key);
 		this.setSources(sources);
 	}
 
 	// Without a url, the native sources take everything
-	public void setUrl(@Nullable String url) {
+	public void setServer(@Nullable String url, @Nullable String key) {
 		if (url == null || url.isBlank()) {
-			this.url = null;
+			this.server = null;
 			return;
 		}
-		this.url = url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
-	}
-
-	public void setKey(@Nullable String key) {
-		this.key = key == null || key.isBlank() ? null : key;
+		this.server = new Server(url.endsWith("/") ? url.substring(0, url.length() - 1) : url, key == null || key.isBlank() ? null : key);
 	}
 
 	public void setSources(List<String> sources) {
@@ -89,14 +82,15 @@ public class SonaMetaSourceManager implements AudioSourceManager, HttpConfigurab
 	@Override
 	public AudioItem loadItem(AudioPlayerManager manager, AudioReference reference) {
 		var identifier = reference.identifier;
-		if (reference instanceof MirroringAudioTrack.MirrorReference || this.url == null || this.prefixes.stream().noneMatch(prefix -> identifier.regionMatches(true, 0, prefix, 0, prefix.length()))) {
+		var server = this.server;
+		if (reference instanceof MirroringAudioTrack.MirrorReference || server == null || this.prefixes.stream().noneMatch(prefix -> identifier.regionMatches(true, 0, prefix, 0, prefix.length()))) {
 			return null;
 		}
 
 		try {
-			var request = new HttpGet(this.url + "/v4/loadtracks?identifier=" + URLEncoder.encode(identifier, StandardCharsets.UTF_8));
-			if (this.key != null) {
-				request.setHeader("Authorization", this.key);
+			var request = new HttpGet(server.url + "/v4/loadtracks?identifier=" + URLEncoder.encode(identifier, StandardCharsets.UTF_8));
+			if (server.key != null) {
+				request.setHeader("Authorization", server.key);
 			}
 			var json = SonaraTools.fetchResponseAsJson(this.httpInterfaceManager.getInterface(), request);
 			if (json == null) {
@@ -134,14 +128,15 @@ public class SonaMetaSourceManager implements AudioSourceManager, HttpConfigurab
 
 	@Nullable
 	public String isrc(String source, String id) {
-		if (this.url == null || !PREFIXES.containsKey(source) || id == null || id.isBlank()) {
+		var server = this.server;
+		if (server == null || !PREFIXES.containsKey(source) || id == null || id.isBlank()) {
 			return null;
 		}
 
 		try {
-			var request = new HttpGet(this.url + "/v1/tracks/" + source + "/" + URLEncoder.encode(id, StandardCharsets.UTF_8));
-			if (this.key != null) {
-				request.setHeader("Authorization", this.key);
+			var request = new HttpGet(server.url + "/v1/tracks/" + source + "/" + URLEncoder.encode(id, StandardCharsets.UTF_8));
+			if (server.key != null) {
+				request.setHeader("Authorization", server.key);
 			}
 			var json = SonaraTools.fetchResponseAsJson(this.httpInterfaceManager.getInterface(), request);
 			return json == null ? null : json.get("isrc").text();
@@ -149,6 +144,10 @@ public class SonaMetaSourceManager implements AudioSourceManager, HttpConfigurab
 			log.debug("SonaMeta has no ISRC for {}:{}: {}", source, id, e.getMessage());
 			return null;
 		}
+	}
+
+	// Read at once, so a request never sends the key of one server to another
+	private record Server(String url, @Nullable String key) {
 	}
 
 	private static List<AudioTrack> decodeAll(AudioPlayerManager manager, List<JsonBrowser> values) throws IOException {

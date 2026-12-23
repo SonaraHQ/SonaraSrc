@@ -88,10 +88,10 @@ public class SpotifySourceManager extends MirroringAudioSourceManager
 
     private final HttpInterfaceManager httpInterfaceManager = HttpClientTools.createDefaultThreadLocalManager();
     private volatile String countryCode;
-    private String clientId;
-    private String clientSecret;
+    private volatile String clientId;
+    private volatile String clientSecret;
     private String anonymousTokenUrl;
-    private String resolvePlaylistUrl;
+    private volatile String resolvePlaylistUrl;
     private volatile String clientAccessToken;
     private volatile long clientAccessTokenExpirationMs;
     private volatile String anonymousAccessToken;

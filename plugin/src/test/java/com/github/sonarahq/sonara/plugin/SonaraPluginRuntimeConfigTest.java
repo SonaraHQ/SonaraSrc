@@ -3,6 +3,7 @@ package com.github.sonarahq.sonara.plugin;
 import com.github.sonarahq.sonara.mirror.MirrorResolutionContext;
 import com.github.sonarahq.sonara.mirror.MirroringAudioSourceManager;
 import com.github.sonarahq.sonara.mirror.MirroringAudioTrack;
+import com.github.sonarahq.sonara.plugin.config.*;
 import com.github.sonarahq.sonara.plugin.service.ProxyConfigurationService;
 import com.github.topi314.lavalyrics.LyricsManager;
 import com.sedmelluq.discord.lavaplayer.player.AudioPlayerManager;
@@ -17,16 +18,14 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -45,11 +44,8 @@ class SonaraPluginRuntimeConfigTest {
 
 	private final List<String> requests = new ArrayList<>();
 	private final List<String> receivedKeys = new ArrayList<>();
-	private final MockEnvironment environment = new MockEnvironment();
-	@TempDir
-	private Path folder;
-	private AudioPlayerManager manager;
-	private LyricsManager lyrics;
+	private final AudioPlayerManager manager = mock(AudioPlayerManager.class);
+	private final LyricsManager lyrics = new LyricsManager();
 	private HttpServer server;
 	private String url;
 	private SonaraPlugin plugin;
@@ -69,8 +65,7 @@ class SonaraPluginRuntimeConfigTest {
 		this.server.start();
 		this.url = "http://127.0.0.1:" + this.server.getAddress().getPort();
 
-		this.environment
-			.withProperty("plugins.sonara.saved-config", this.saved().toString())
+		var environment = new MockEnvironment()
 			.withProperty("plugins.sonara.sonameta.url", this.url)
 			.withProperty("plugins.sonara.sonameta.key", "old-key")
 			.withProperty("plugins.sonara.sources.spotify", "true")
@@ -79,14 +74,33 @@ class SonaraPluginRuntimeConfigTest {
 			.withProperty("plugins.sonara.spotify.resolve-playlist-url", this.url)
 			.withProperty("plugins.sonara.sources.yandex-music", "true")
 			.withProperty("plugins.sonara.yandexmusic.access-token", "yandex-secret");
-		ConfigurationPropertySources.attach(this.environment);
-		this.startNode();
-	}
+		ConfigurationPropertySources.attach(environment);
+		var binder = Binder.get(environment);
 
-	private void startNode() {
-		this.manager = mock(AudioPlayerManager.class);
-		this.lyrics = new LyricsManager();
-		this.plugin = new SonaraPlugin(new ProxyConfigurationService(), this.environment);
+		this.plugin = new SonaraPlugin(
+			new SonaraConfig(),
+			binder.bindOrCreate("plugins.sonara.sources", SourcesConfig.class),
+			binder.bindOrCreate("plugins.sonara.lyrics-sources", LyricsSourcesConfig.class),
+			binder.bindOrCreate("plugins.sonara.spotify", SpotifyConfig.class),
+			new AmazonMusicConfig(),
+			new AppleMusicConfig(),
+			new DeezerConfig(),
+			binder.bindOrCreate("plugins.sonara.yandexmusic", YandexMusicConfig.class),
+			new FloweryTTSConfig(),
+			new YouTubeConfig(),
+			new VkMusicConfig(),
+			new TidalConfig(),
+			new QobuzConfig(),
+			new YtdlpConfig(),
+			new JioSaavnConfig(),
+			new AudiomackConfig(),
+			new GaanaConfig(),
+			new SoundCloudConfig(),
+			new PandoraConfig(),
+			binder.bindOrCreate("plugins.sonara.sonameta", SonaMetaConfig.class),
+			new ProxyConfigurationService(),
+			environment
+		);
 		this.plugin.configure(this.manager);
 		this.plugin.configure(this.lyrics);
 	}
@@ -119,7 +133,9 @@ class SonaraPluginRuntimeConfigTest {
 			"{\"sonameta\":{\"key\":\"new-key\",\"kye\":\"typo\"}}",
 			"{\"sonameta\":{\"key\":\"new-key\"},\"sonarmeta\":{\"key\":\"typo\"}}",
 			"{\"sonameta\":{\"key\":\"new-key\"},\"yandexmusic\":{\"playlistLoadLimit\":\"many\"}}",
-			"{\"sonameta\":{\"key\":\"new-key\"},\"yandexmusic\":{\"accessToken\":\"\"}}",
+			"{\"sonameta\":{\"key\":\"new-key\"},\"yandexmusic\":{\"accessToken\":\"\"},\"providers\":[\"dzsearch:%QUERY%\"]}",
+			"{\"sonameta\":{\"key\":\"new-key\"},\"sources\":{\"deezer\":true}}",
+			"{\"sonameta\":{\"key\":\"new-key\"},\"sources\":{\"deezer\":\"maybe\"}}",
 			"{\"sonameta\":{\"key\":\"new-key\",\"u_rl\":\"http://127.0.0.1:1\"}}",
 			"{\"sonameta\":{\"key\":\"${plugins.sonara.yandexmusic.access-token}\"}}",
 			"{\"sonameta\":{\"key\":\"new-key\"},\"tidal\":{\"searchLimit\":\"many\"}}",
@@ -132,7 +148,6 @@ class SonaraPluginRuntimeConfigTest {
 			var error = assertThrows(ResponseStatusException.class, () -> this.plugin.updateConfig(body), body);
 			assertEquals(400, error.getStatusCode().value(), body);
 			assertEquals("old-key", this.keySentToSonaMeta(), body);
-			assertFalse(Files.exists(this.saved()), body);
 		}
 	}
 
@@ -145,17 +160,23 @@ class SonaraPluginRuntimeConfigTest {
 		assertNull(this.keySentToSonaMeta());
 		assertTrue(this.requests.contains("/other/v4/loadtracks"));
 
-		// application.yml still has the old key
-		this.startNode();
-		assertNull(this.keySentToSonaMeta());
-		assertTrue(this.requests.contains("/other/v4/loadtracks"));
-
 		this.plugin.updateConfig("{\"sonameta\":{\"url\":\"" + this.url + "\",\"key\":\"new-key\"}}");
 		assertEquals("new-key", this.keySentToSonaMeta());
 
 		this.plugin.resetConfig();
 		assertEquals("old-key", this.keySentToSonaMeta());
-		assertFalse(Files.exists(this.saved()));
+	}
+
+	@Test
+	void aResetGoesBackToApplicationYml() {
+		var before = this.plugin.getConfig();
+		assertTrue(before.contains("\"changed\":[]"));
+
+		this.plugin.updateConfig("{\"providers\":[\"dzsearch:%QUERY%\"],\"sources\":{\"spotify\":false},\"spotify\":{\"albumLoadLimit\":3}}");
+		assertTrue(this.plugin.getConfig().contains("\"changed\":[\"providers\",\"sources.spotify\",\"spotify.albumLoadLimit\"]"));
+
+		assertEquals(before, this.plugin.resetConfig());
+		assertTrue(this.requestsFor("spsearch:test").contains("/token"));
 	}
 
 	@Test
@@ -166,46 +187,9 @@ class SonaraPluginRuntimeConfigTest {
 		for (var secret : List.of("old-key", "new-key", "yandex-secret", "proxy-secret", "login-secret")) {
 			assertFalse(described.contains(secret), secret);
 		}
-		for (var expected : List.of("\"sonameta.key\":true", "\"yandexmusic.accessToken\":true", "\"yandexmusic.proxy.password\":true", "\"spotify.anonymousTokenUrl\":true", "\"deezer.arl\":false", "\"sonameta.url\":\"" + this.url + "\"", "\"sources.spotify\":true", "\"saved\":true")) {
+		for (var expected : List.of("\"sonameta.key\":true", "\"yandexmusic.accessToken\":true", "\"yandexmusic.proxy.password\":true", "\"spotify.anonymousTokenUrl\":true", "\"deezer.arl\":false", "\"sonameta.url\":\"" + this.url + "\"", "\"sources.spotify\":true")) {
 			assertTrue(described.contains(expected), expected + " in " + described);
 		}
-	}
-
-	@Test
-	void aSourceThatWasOffStartsWithTheNextStart() {
-		assertTrue(this.plugin.updateConfig("{\"sources\":{\"gaana\":true},\"gaana\":{\"apiUrl\":\"" + this.url + "/gaana\"}}").contains("\"restart\":[\"sources.gaana\"]"));
-		assertFalse(this.requestsFor("gnsearch:test").stream().anyMatch(path -> path.startsWith("/gaana")));
-
-		this.startNode();
-		assertTrue(this.plugin.getConfig().contains("\"restart\":[]"));
-		assertTrue(this.requestsFor("gnsearch:test").stream().anyMatch(path -> path.startsWith("/gaana")));
-	}
-
-	@Test
-	void savedSettingsTheNodeCannotStartWithAreLeftOut() {
-		this.plugin.updateConfig("{\"sonameta\":{\"key\":\"new-key\"},\"sources\":{\"deezer\":true}}");
-		this.startNode();
-		assertEquals("old-key", this.keySentToSonaMeta());
-		assertTrue(this.plugin.getConfig().contains("\"restart\":[\"sources.deezer\",\"sonameta.key\"]"));
-
-		this.plugin.updateConfig("{\"sources\":{\"deezer\":false}}");
-		this.startNode();
-		assertEquals("new-key", this.keySentToSonaMeta());
-	}
-
-	@Test
-	void aDamagedFileDoesNotStopTheNode() throws IOException {
-		for (var damaged : List.of("null", "[]", "{\"sonameta.key\":")) {
-			Files.writeString(this.saved(), damaged);
-			this.startNode();
-			assertEquals("old-key", this.keySentToSonaMeta(), damaged);
-		}
-
-		Files.writeString(this.saved(), "{\"spotify.albumloadlimit\":\"many\",\"spotify.gone\":1,\"gone.url\":\"x\",\"sonameta.key\":\"new-key\"}");
-		this.startNode();
-		assertEquals("new-key", this.keySentToSonaMeta());
-		assertTrue(this.plugin.getConfig().contains("\"changed\":[\"sonameta.key\"]"));
-		this.plugin.updateConfig("{\"spotify\":{\"albumLoadLimit\":3}}");
 	}
 
 	@Test
@@ -309,10 +293,6 @@ class SonaraPluginRuntimeConfigTest {
 			// The server above answers 404 to everything
 		}
 		return List.copyOf(this.requests);
-	}
-
-	private Path saved() {
-		return this.folder.resolve("sonara-config.json");
 	}
 
 	private String keySentToSonaMeta() {

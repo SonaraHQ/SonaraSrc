@@ -3,7 +3,11 @@ package com.github.sonarahq.sonara.plugin.config;
 import com.github.sonarahq.sonara.jiosaavn.JioSaavnAudioSourceManager;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.stereotype.Component;
 
+@ConfigurationProperties(prefix = "plugins.sonara.jiosaavn")
+@Component
 public class JioSaavnConfig {
 	@Nullable
 	private HttpProxyConfig proxy;
