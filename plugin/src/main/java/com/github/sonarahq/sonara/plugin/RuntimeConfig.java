@@ -22,6 +22,8 @@ import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -57,16 +59,16 @@ final class RuntimeConfig {
 
 	// A text setting that is missing here is described as a secret
 	private static final Set<String> READABLE = Set.of(
-		"providers", "sonameta.url", "sonameta.sources", "spotify.anonymoustokenurl", "spotify.resolveplaylisturl",
+		"providers", "sonameta.url", "sonameta.sources", "spotify.resolveplaylisturl",
 		"spotify.countrycode", "amazonmusic.apiurl", "applemusic.countrycode", "deezer.formats", "flowerytts.voice",
 		"flowerytts.audioformat", "youtube.countrycode", "youtube.language", "tidal.countrycode", "tidal.hifiapis",
-		"tidal.hifiqualities", "ytdlp.path", "soundcloud.ffmpegpath", "gaana.apiurl", "pandora.remotetokenurl",
+		"tidal.hifiqualities", "ytdlp.path", "soundcloud.ffmpegpath", "gaana.apiurl",
 		"jiosaavn.decryption.algorithm", "jiosaavn.decryption.transformation", "yandexmusic.proxy.url",
 		"vkmusic.proxy.url", "jiosaavn.proxy.url"
 	);
 
 	// A login or a query in an address can hold a password or a token
-	private static final Pattern PRIVATE_ADDRESS = Pattern.compile("://[^/]*@|://.*\\?");
+	private static final Pattern PRIVATE_ADDRESS = Pattern.compile("[@?]");
 
 	private static final List<Map.Entry<String, Class<?>>> SECTIONS = List.of(
 		Map.entry("sources", SourcesConfig.class),
@@ -97,6 +99,18 @@ final class RuntimeConfig {
 	RuntimeConfig(ConfigurableEnvironment environment) {
 		this.environment = environment;
 		this.startup = this.with(Map.of());
+	}
+
+	/** Every bot that plays on the node has its password, so the config has its own */
+	void checkPassword(@Nullable String given) {
+		var password = this.startup.text("configpassword");
+		if (password.isBlank()) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "The runtime config is closed: set plugins.sonara.configPassword in application.yml and restart");
+		}
+		// The server reads each byte of a header as one character
+		if (given == null || !MessageDigest.isEqual(given.getBytes(StandardCharsets.ISO_8859_1), password.getBytes(StandardCharsets.UTF_8))) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Wrong config password");
+		}
 	}
 
 	Map<String, Object> changed() {

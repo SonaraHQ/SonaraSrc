@@ -21,12 +21,16 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
+import org.springframework.http.HttpMethod;
 import org.springframework.mock.env.MockEnvironment;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,8 +43,12 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class SonaraPluginRuntimeConfigTest {
+
+	private static final String CONFIG_PASSWORD = "mot de passe privé";
 
 	private final List<String> requests = new ArrayList<>();
 	private final List<String> receivedKeys = new ArrayList<>();
@@ -66,6 +74,7 @@ class SonaraPluginRuntimeConfigTest {
 		this.url = "http://127.0.0.1:" + this.server.getAddress().getPort();
 
 		var environment = new MockEnvironment()
+			.withProperty("plugins.sonara.configPassword", CONFIG_PASSWORD)
 			.withProperty("plugins.sonara.sonameta.url", this.url)
 			.withProperty("plugins.sonara.sonameta.key", "old-key")
 			.withProperty("plugins.sonara.sources.spotify", "true")
@@ -111,6 +120,30 @@ class SonaraPluginRuntimeConfigTest {
 	}
 
 	@Test
+	void theConfigHasItsOwnPassword() throws Exception {
+		var mvc = MockMvcBuilders.standaloneSetup(this.plugin).build();
+		var sent = new String(CONFIG_PASSWORD.getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1);
+
+		for (var method : List.of(HttpMethod.GET, HttpMethod.PATCH, HttpMethod.DELETE)) {
+			mvc.perform(request(method, "/v4/sonara/config").content("{}")).andExpect(status().isForbidden());
+			mvc.perform(request(method, "/v4/sonara/config").content("{}").header("Sonara-Config-Password", "wrong")).andExpect(status().isForbidden());
+			mvc.perform(request(method, "/v4/sonara/config").content("{}").header("Sonara-Config-Password", sent)).andExpect(status().isOk());
+		}
+	}
+
+	@Test
+	void withoutAConfigPasswordTheConfigIsClosed() {
+		for (var environment : List.of(new MockEnvironment(), new MockEnvironment().withProperty("plugins.sonara.configPassword", " "))) {
+			ConfigurationPropertySources.attach(environment);
+			var config = new RuntimeConfig(environment);
+
+			for (var given : Arrays.asList(null, "", " ")) {
+				assertEquals(403, assertThrows(ResponseStatusException.class, () -> config.checkPassword(given)).getStatusCode().value());
+			}
+		}
+	}
+
+	@Test
 	void aPatchedKeyIsSentAndTheOtherSettingsStay() {
 		this.plugin.updateConfig("{\"sonameta\":{\"key\":\"new-key\",\"url\":null}}");
 		assertEquals("new-key", this.keySentToSonaMeta());
@@ -130,6 +163,7 @@ class SonaraPluginRuntimeConfigTest {
 			"not json",
 			"null",
 			"{\"sources\":true}",
+			"{\"configPassword\":\"mine\"}",
 			"{\"sonameta\":{\"key\":\"new-key\",\"kye\":\"typo\"}}",
 			"{\"sonameta\":{\"key\":\"new-key\"},\"sonarmeta\":{\"key\":\"typo\"}}",
 			"{\"sonameta\":{\"key\":\"new-key\"},\"yandexmusic\":{\"playlistLoadLimit\":\"many\"}}",
@@ -181,10 +215,10 @@ class SonaraPluginRuntimeConfigTest {
 
 	@Test
 	void theSecretsAreNeverDescribed() {
-		this.plugin.updateConfig("{\"sonameta\":{\"key\":\"new-key\"},\"yandexmusic\":{\"proxy\":{\"url\":\"http://127.0.0.1:1\",\"username\":\"me\",\"password\":\"proxy-secret\"}},\"spotify\":{\"anonymousTokenUrl\":\"https://me:login-secret@localhost/token\"}}");
+		this.plugin.updateConfig("{\"sonameta\":{\"key\":\"new-key\"},\"yandexmusic\":{\"proxy\":{\"url\":\"http://127.0.0.1:1\",\"username\":\"me\",\"password\":\"proxy-secret\"}},\"spotify\":{\"anonymousTokenUrl\":\"http://localhost/path-secret\",\"resolvePlaylistUrl\":\"me:login-secret@localhost\"},\"gaana\":{\"apiUrl\":\"http://localhost/?key=query-secret\"}}");
 		var described = this.plugin.getConfig();
 
-		for (var secret : List.of("old-key", "new-key", "yandex-secret", "proxy-secret", "login-secret")) {
+		for (var secret : List.of("old-key", "new-key", "yandex-secret", "proxy-secret", "path-secret", "login-secret", "query-secret", CONFIG_PASSWORD)) {
 			assertFalse(described.contains(secret), secret);
 		}
 		for (var expected : List.of("\"sonameta.key\":true", "\"yandexmusic.accessToken\":true", "\"yandexmusic.proxy.password\":true", "\"spotify.anonymousTokenUrl\":true", "\"deezer.arl\":false", "\"sonameta.url\":\"" + this.url + "\"", "\"sources.spotify\":true")) {

@@ -45,8 +45,10 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -296,6 +298,12 @@ public class SonaraPlugin implements AudioPlayerManagerConfiguration, SearchMana
 		registerLyricsSource(manager, "Genius", this.genius, LyricsSourcesConfig::isGenius);
 		registerLyricsSource(manager, "Spotify", this.spotify, LyricsSourcesConfig::isSpotify);
 		return manager;
+	}
+
+	// Spring calls this before each of the endpoints below
+	@ModelAttribute
+	public void checkConfigPassword(@Nullable @RequestHeader(name = "Sonara-Config-Password", required = false) String password) {
+		this.config.checkPassword(password);
 	}
 
 	@GetMapping(value = CONFIG_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
