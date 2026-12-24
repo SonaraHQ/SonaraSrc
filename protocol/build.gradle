@@ -16,9 +16,6 @@ kotlin {
             kotlinOptions.jvmTarget = "17"
         }
     }
-    js(IR) {
-        nodejs()
-    }
 
     publishing {
         publications {
