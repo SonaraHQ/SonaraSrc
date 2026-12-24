@@ -232,6 +232,13 @@ SoundCloud fallback notes:
 
 ## Changing the config at runtime
 
+> [!WARNING]
+> This feature is a risk on a node or a server you share with people you do not trust. It is closed until you set a `configPassword`, so leave it unset if you do not need it.
+>
+> - **Whoever has the config password** can turn sources off, replace your keys and send searches to another server.
+> - **Whoever can read the logs** can read the keys you change, because Lavalink logs the body of each request. Set `logging.request.includePayload` to `false` in `application.yml` to keep them out.
+> - **Without https**, the passwords and the keys travel in clear between you and the node.
+
 `/v4/sonara/config` reads and changes the settings of a running node, without cutting the players. `PATCH` takes the settings of `application.yml`, under the same names:
 
 ```sh
@@ -254,7 +261,6 @@ curl -X PATCH http://localhost:2333/v4/sonara/config \
 - **What cannot be emptied:** an empty Apple Music `mediaAPIToken`, an empty Qobuz `appId` or `appSecret` and a load limit of `0` leave the current value in place, also after a `DELETE`.
 - **On error:** an unknown name or a wrong value answers 400 and changes nothing. Settings of a source that is off have no effect, with a warning in the log.
 - **Proxies:** changing a `proxy` reopens the connections of its source, which can interrupt what it is playing.
-- **Secrets in the log:** Lavalink logs the body of each request, with the keys you change. Set `logging.request.includePayload` to `false` in `application.yml` to keep them out. The passwords are in the headers, which are not logged by default.
 
 ## Troubleshooting
 

@@ -2,6 +2,7 @@ plugins:
   sonara:
     # Optional. Opens /v4/sonara/config, which changes these settings while the node runs (see the README).
     # Use another password than the one of the node: every bot has that one.
+    # Leave it unset on a node you share with people you do not trust.
     # configPassword: "a long password"
     providers:
       - dzisrc:%ISRC%
