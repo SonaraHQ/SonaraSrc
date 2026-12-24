@@ -9,7 +9,7 @@ SonaraSrc is a fork of [PulseLink](https://github.com/ItzRandom23/PulseLink), wh
 ## Quick Start
 
 1. Set up [SonaLink](https://github.com/SonaraHQ/SonaLink): download `SonaLink.jar` from its [latest release](https://github.com/SonaraHQ/SonaLink/releases/latest), or use the Docker image `ghcr.io/sonarahq/sonalink:1`. SonaLink needs Java 25. Plain Lavalink 4 works too, with the same steps. In this README, "Lavalink" means whichever of the two you run.
-2. Add SonaraSrc to your Lavalink `application.yml` with JitPack. Replace `VERSION` with the latest release shown on the badge above (for example `1.4.0`):
+2. Add SonaraSrc to your Lavalink `application.yml` with JitPack. Replace `VERSION` with the latest release shown on the badge above (for example `1.5.0`):
 
 ```yaml
 lavalink:
@@ -247,6 +247,8 @@ curl -X PATCH http://localhost:2333/v4/sonara/config \
   -H "Content-Type: application/json" \
   -d '{ "sonameta": { "key": "new-key" }, "deezer": { "arl": "new-arl" } }'
 ```
+
+If you prefer a window to `curl`, [SonaPanel](https://github.com/SonaraHQ/SonaPanel) is an open-source Windows app that shows and changes these settings on one node or several. It is optional.
 
 - **Its own password:** set `plugins.sonara.configPassword` in `application.yml` and send it in the `Sonara-Config-Password` header, next to the password of the node. Every bot that plays on the node has that one. A wrong one answers 401. Without a `configPassword`, the endpoint is closed and answers 403.
 - **What changes:** every setting under `plugins.sonara`, with the exceptions below. A setting you leave out or set to `null` keeps its value, and changing a list replaces the whole list.
