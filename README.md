@@ -248,7 +248,7 @@ curl -X PATCH http://localhost:2333/v4/sonara/config \
   -d '{ "sonameta": { "key": "new-key" }, "deezer": { "arl": "new-arl" } }'
 ```
 
-If you prefer a window to `curl`, [SonaPanel](https://github.com/SonaraHQ/SonaPanel) is an open-source Windows app that shows and changes these settings on one node or several. It is optional.
+If you prefer a window to `curl`, [SonaPanel](https://github.com/SonaraHQ/SonaPanel) is an open-source app for Windows and Linux that shows and changes these settings on one node or several. It is optional.
 
 - **Its own password:** set `plugins.sonara.configPassword` in `application.yml` and send it in the `Sonara-Config-Password` header, next to the password of the node. Every bot that plays on the node has that one. A wrong one answers 401. Without a `configPassword`, the endpoint is closed and answers 403.
 - **What changes:** every setting under `plugins.sonara`, with the exceptions below. A setting you leave out or set to `null` keeps its value, and changing a list replaces the whole list.
