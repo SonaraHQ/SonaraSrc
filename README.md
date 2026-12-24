@@ -287,10 +287,6 @@ To test a change before its release, push it to `dev` and set the version to `de
 - Add deterministic unit tests for resolver logic, registration behavior, and config/status safety when you touch those areas.
 - Update this README when config, release expectations, or operational behavior changes.
 
-## Security
-
-Please report security issues privately through GitHub Security Advisories for this repository rather than opening a public issue.
-
 ## Credits
 
 SonaraSrc is a fork of [PulseLink](https://github.com/ItzRandom23/PulseLink) by ItzRandom23, licensed under the Apache License 2.0.
