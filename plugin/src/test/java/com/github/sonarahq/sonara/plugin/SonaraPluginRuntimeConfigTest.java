@@ -125,8 +125,8 @@ class SonaraPluginRuntimeConfigTest {
 		var sent = new String(CONFIG_PASSWORD.getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1);
 
 		for (var method : List.of(HttpMethod.GET, HttpMethod.PATCH, HttpMethod.DELETE)) {
-			mvc.perform(request(method, "/v4/sonara/config").content("{}")).andExpect(status().isForbidden());
-			mvc.perform(request(method, "/v4/sonara/config").content("{}").header("Sonara-Config-Password", "wrong")).andExpect(status().isForbidden());
+			mvc.perform(request(method, "/v4/sonara/config").content("{}")).andExpect(status().isUnauthorized());
+			mvc.perform(request(method, "/v4/sonara/config").content("{}").header("Sonara-Config-Password", "wrong")).andExpect(status().isUnauthorized());
 			mvc.perform(request(method, "/v4/sonara/config").content("{}").header("Sonara-Config-Password", sent)).andExpect(status().isOk());
 		}
 	}

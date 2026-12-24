@@ -109,7 +109,7 @@ final class RuntimeConfig {
 		}
 		// The server reads each byte of a header as one character
 		if (given == null || !MessageDigest.isEqual(given.getBytes(StandardCharsets.ISO_8859_1), password.getBytes(StandardCharsets.UTF_8))) {
-			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Wrong config password");
+			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong config password");
 		}
 	}
 

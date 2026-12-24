@@ -248,7 +248,7 @@ curl -X PATCH http://localhost:2333/v4/sonara/config \
   -d '{ "sonameta": { "key": "new-key" }, "deezer": { "arl": "new-arl" } }'
 ```
 
-- **Its own password:** set `plugins.sonara.configPassword` in `application.yml` and send it in the `Sonara-Config-Password` header, next to the password of the node. Every bot that plays on the node has that one. Without a `configPassword`, the endpoint is closed and answers 403.
+- **Its own password:** set `plugins.sonara.configPassword` in `application.yml` and send it in the `Sonara-Config-Password` header, next to the password of the node. Every bot that plays on the node has that one. A wrong one answers 401. Without a `configPassword`, the endpoint is closed and answers 403.
 - **What changes:** every setting under `plugins.sonara`, with the exceptions below. A setting you leave out or set to `null` keeps its value, and changing a list replaces the whole list.
 - **Until the restart:** nothing is written to `application.yml`. Change it there too, or the old value comes back when the node restarts. `DELETE /v4/sonara/config` goes back to `application.yml` without a restart.
 - **Reading:** `GET /v4/sonara/config` answers every setting, except the secrets (keys, tokens, passwords): `secrets` only says whether each one is filled. `changed` lists the settings that no longer come from `application.yml`, and `fileOnly` the ones that can only be set there. `PATCH` and `DELETE` answer the same.
